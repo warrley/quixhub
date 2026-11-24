@@ -97,7 +97,15 @@ export default function DisciplineDetail() {
           <div className="font-heading font-bold text-12-5 mb-1.5">Pré-requisitos</div>
           <div className="text-13 text-ink-2 mb-6">{discipline.prerequisites.join(', ') || 'Nenhum'}</div>
 
-          <div className="font-heading font-bold text-12-5 mb-1.5">Materiais recentes</div>
+          <div className="flex justify-between items-baseline mb-1.5">
+            <span className="font-heading font-bold text-12-5">Materiais recentes</span>
+            <Link
+              href={`/materiais/enviar?disciplineId=${encodeURIComponent(discipline.id)}`}
+              className="text-11-5 font-semibold text-accent-dark no-underline hover:underline"
+            >
+              + Enviar material
+            </Link>
+          </div>
           <div className="flex flex-col gap-2">
             {relatedMaterials.length === 0 && <p className="text-13 text-ink-2">Nenhum material publicado ainda.</p>}
             {relatedMaterials.map((m) => (
