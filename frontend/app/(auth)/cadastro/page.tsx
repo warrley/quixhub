@@ -36,10 +36,23 @@ export default function Register() {
       <h1 className="font-heading font-bold text-25 mb-1.5">Criar sua conta</h1>
       <p className="text-13-5 text-ink-2 mb-6 leading-[1.5]">Só alunos e professores da UFC Quixadá.</p>
       <form onSubmit={handleSubmit}>
-        <TextField label="Nome completo" placeholder="Seu nome" value={name} onChange={(e) => setName(e.target.value)} required />
+        <TextField
+          label="Nome completo"
+          name="name"
+          autoComplete="name"
+          placeholder="Seu nome"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
         <TextField
           label="E-mail institucional"
+          name="email"
           type="email"
+          autoComplete="email"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           placeholder="seu.nome@alu.ufc.br"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -53,7 +66,9 @@ export default function Register() {
         )}
         <TextField
           label="Senha"
+          name="password"
           type="password"
+          autoComplete="new-password"
           placeholder="••••••••••"
           hint="Mínimo de 8 caracteres"
           minLength={8}
@@ -61,7 +76,7 @@ export default function Register() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <SelectField label="Curso" value={course} onChange={(e) => setCourse(e.target.value)}>
+        <SelectField label="Curso" name="course" value={course} onChange={(e) => setCourse(e.target.value)}>
           <option>Engenharia de Software</option>
           <option>Ciência da Computação</option>
           <option>Sistemas de Informação</option>
