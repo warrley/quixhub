@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/lib/theme';
 import { CalendarProvider } from '@/lib/calendarStore';
 import { IraProvider } from '@/lib/iraStore';
 import { FluxogramaProvider } from '@/lib/fluxogramaStore';
+import { TrackedDisciplinesProvider } from '@/lib/trackedDisciplinesStore';
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,9 @@ export function Providers({ children }: { children: ReactNode }) {
       <ToastProvider>
         <CalendarProvider>
           <IraProvider>
-            <FluxogramaProvider>{children}</FluxogramaProvider>
+            <FluxogramaProvider>
+              <TrackedDisciplinesProvider>{children}</TrackedDisciplinesProvider>
+            </FluxogramaProvider>
           </IraProvider>
         </CalendarProvider>
       </ToastProvider>

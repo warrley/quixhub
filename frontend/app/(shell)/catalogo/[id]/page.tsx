@@ -7,8 +7,10 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { MaterialCard } from '@/components/MaterialCard';
 import { MiniBars } from '@/components/MiniBars';
+import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { summarizeProfessor } from '@/lib/feedbackSummary';
+import { useTrackedDisciplines } from '@/lib/trackedDisciplinesStore';
 import { RowSkeleton, Skeleton } from '@/components/Skeleton';
 import type { Discipline, DisciplineProfessorStats, Material } from '@/data/types';
 
@@ -24,7 +26,8 @@ export default function DisciplineDetail() {
   const [discipline, setDiscipline] = useState<Discipline | null | undefined>(undefined);
   const [professors, setProfessors] = useState<DisciplineProfessorStats[]>([]);
   const [relatedMaterials, setRelatedMaterials] = useState<Material[]>([]);
-  const [tracked, setTracked] = useState(false);
+  const { isTracked, toggleTracked } = useTrackedDisciplines();
+  const { show } = useToast();
 
   useEffect(() => {
     api
@@ -62,6 +65,8 @@ export default function DisciplineDetail() {
       </div>
     );
   }
+
+  const tracked = isTracked(discipline.id);
 
   return (
     <div>
@@ -103,7 +108,15 @@ export default function DisciplineDetail() {
 
         <div>
           <div className="mb-6">
-            <Button block variant={tracked ? 'secondary' : 'primary'} onClick={() => setTracked((t) => !t)}>
+            <Button
+              type="button"
+              block
+              variant={tracked ? 'secondary' : 'primary'}
+              onClick={() => {
+                const nowTracked = toggleTracked(discipline.id);
+                show(nowTracked ? 'Disciplina adicionada aos acompanhamentos' : 'Disciplina removida dos acompanhamentos');
+              }}
+            >
               {tracked ? 'Acompanhando ✓' : (
                 <>
                   <Plus size={16} /> Acompanhar disciplina
