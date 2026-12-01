@@ -7,6 +7,8 @@
 - **Opiniões display fixes** — dropped the aggregated "overall rating" star (violated the no-professor-rating policy) in favor of unlabeled per-topic bars (`MiniBars`) plus a plain-language summary (`summarizeProfessor`), reused across the Opiniões list, the professor+discipline general view, and Catálogo detail. `/opinioes` and `/catalogo` now sort by engagement (opinion/material count) instead of alphabetically, and both share the same grid/hover/accent-bar treatment.
 - **Opiniões writing-flow fixes** — the unauthenticated-submit prompt now shows proactively when the dialog opens (not just after a failed submit), with a direct login link; `FeedbackForm` pre-fills with the user's own previous answers via `GET /feedback/offering/:id/mine`; a user can delete their own submitted opinion (`DELETE /feedback/offering/:id/mine`); and the professor general view's "Dar minha opinião" no longer defaults to the most-recent semester — a student can type any semester, and `POST /offerings` finds or creates that discipline+professor+semester offering on the spot.
 
+- **Cardápio do RU (Quixadá)** — `/cardapio` shows the week's menu (Mon–Fri, almoço/jantar, plus desjejum when the RU fills it in) with week navigation, allergen chips and an "evitar glúten/lactose" filter; Home has a "Hoje no RU" card. Data is scraped on demand from the UFC RU site by the backend `menu` module and cached in memory (no database) — see `docs/architecture.md`.
+
 ## Backlog — Core (build first)
 
 - **Wire remaining frontend screens to the backend API** — Opiniões and Catálogo detail are wired (see Shipped); Home, Materiais, and Fluxograma still run on `src/data/mock.ts`.
