@@ -1,16 +1,18 @@
 'use client';
 
 import { UploadCloud } from 'lucide-react';
-import { useRef, useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 
 export function UploadDropzone({
   fileName,
   onFile,
   accept,
+  hint = 'PDF · até 25MB',
 }: {
   fileName?: string;
   onFile: (file: File) => void;
   accept?: string;
+  hint?: string;
 }) {
   const [active, setActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -20,6 +22,13 @@ export function UploadDropzone({
     setActive(false);
     const file = e.dataTransfer.files[0];
     if (file) onFile(file);
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      inputRef.current?.click();
+    }
   }
 
   return (
@@ -32,6 +41,7 @@ export function UploadDropzone({
       onDragLeave={() => setActive(false)}
       onDrop={handleDrop}
       onClick={() => inputRef.current?.click()}
+      onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
     >
@@ -47,10 +57,10 @@ export function UploadDropzone({
         }}
       />
       <div className="w-12 h-12 rounded-full bg-gradient-brand text-white flex items-center justify-center shadow-glow">
-        <UploadCloud size={22} />
+        <UploadCloud size={22} aria-hidden />
       </div>
       <div className="font-heading font-bold text-sm text-ink">{fileName ?? 'Arraste um arquivo ou clique para escolher'}</div>
-      <div className="text-xs text-ink-3">PDF · até 25MB</div>
+      <div className="text-xs text-ink-3">{hint}</div>
     </div>
   );
 }

@@ -1,32 +1,64 @@
 import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { RequestHandler } from 'express';
 import { z } from 'zod';
 import { buildObjectKey, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
 import {
   createMaterial,
   getMaterialById,
+  getMaterialDetail,
   listPending,
-  listPublishedByDiscipline,
+  listPublished,
   markHelpful,
   setMaterialStatus,
 } from './materials.service.js';
 
+const materialTypeSchema = z.enum(['prova', 'resumo', 'codigo', 'trabalho']);
+const uuidSchema = z.string().uuid();
+
+const listMaterialsSchema = z.object({
+  disciplineId: z.string().min(1).optional(),
+  type: materialTypeSchema.optional(),
+});
+
 const createMaterialSchema = z.object({
   disciplineId: z.string().min(1),
-  type: z.enum(['prova', 'resumo', 'codigo', 'trabalho']),
+  type: materialTypeSchema,
   title: z.string().min(1),
   fileKind: z.string().min(1),
   note: z.string().optional(),
-  anonymous: z.coerce.boolean().default(true),
+  anonymous: z
+    .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+    .default(true),
 });
 
-export const listByDiscipline: RequestHandler = async (req, res) => {
-  const safeData = z.string().min(1).safeParse(req.query.disciplineId);
+export const listMaterials: RequestHandler = async (req, res) => {
+  const safeData = listMaterialsSchema.safeParse({
+    disciplineId: typeof req.query.disciplineId === 'string' && req.query.disciplineId ? req.query.disciplineId : undefined,
+    type: typeof req.query.type === 'string' && req.query.type ? req.query.type : undefined,
+  });
   if (!safeData.success) {
     res.status(400).json({ error: safeData.error.flatten().fieldErrors });
     return;
   }
-  res.json({ materials: await listPublishedByDiscipline(safeData.data) });
+  res.json({ materials: await listPublished(safeData.data, req.user?.id) });
+};
+
+export const getMaterial: RequestHandler = async (req, res) => {
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await getMaterialDetail(
+    safeId.data,
+    req.user ? { id: req.user.id, role: req.user.role } : undefined,
+  );
+  if (!material) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  res.json({ material });
 };
 
 export const pending: RequestHandler = async (_req, res) => {
@@ -38,7 +70,7 @@ export const create: RequestHandler = async (req, res) => {
     res.status(400).json({ error: 'file is required' });
     return;
   }
-  
+
   const safeData = createMaterialSchema.safeParse(req.body);
   if (!safeData.success) {
     res.status(400).json({ error: safeData.error.flatten().fieldErrors });
@@ -55,7 +87,12 @@ export const create: RequestHandler = async (req, res) => {
 };
 
 export const downloadMaterial: RequestHandler = async (req, res) => {
-  const material = await getMaterialById(req.params.id);
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await getMaterialById(safeId.data);
   if (!material) {
     res.status(404).json({ error: 'Material not found' });
     return;
@@ -65,16 +102,35 @@ export const downloadMaterial: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
-  res.download(resolveStoragePath(material.storageKey), material.title);
+  const ext = path.extname(material.storageKey);
+  const downloadName =
+    ext && !material.title.toLowerCase().endsWith(ext.toLowerCase()) ? `${material.title}${ext}` : material.title;
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+  res.download(resolveStoragePath(material.storageKey), downloadName);
 };
 
 export const helpful: RequestHandler = async (req, res) => {
-  await markHelpful(req.params.id, req.user!.id);
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await getMaterialById(safeId.data);
+  if (!material || material.status !== 'published') {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  await markHelpful(safeId.data, req.user!.id);
   res.status(204).end();
 };
 
 export const approve: RequestHandler = async (req, res) => {
-  const material = await setMaterialStatus(req.params.id, 'published');
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await setMaterialStatus(safeId.data, 'published');
   if (!material) {
     res.status(404).json({ error: 'Material not found' });
     return;
@@ -83,7 +139,12 @@ export const approve: RequestHandler = async (req, res) => {
 };
 
 export const reject: RequestHandler = async (req, res) => {
-  const material = await setMaterialStatus(req.params.id, 'rejected');
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await setMaterialStatus(safeId.data, 'rejected');
   if (!material) {
     res.status(404).json({ error: 'Material not found' });
     return;

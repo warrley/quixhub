@@ -1,11 +1,9 @@
 'use client';
 
-import { UnderConstruction } from '@/components/UnderConstruction';
-
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { redirect, useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { StatBar } from '@/components/StatBar';
 import { Tag } from '@/components/Tag';
@@ -30,18 +28,36 @@ interface CommentWithSemester extends FeedbackComment {
   semester: string;
 }
 
+function PageSkeleton() {
+  return (
+    <div>
+      <Skeleton className="h-[120px] rounded-lg my-2 mb-6" />
+      <div className="flex flex-col gap-2.5 max-w-[500px]">
+        <Skeleton className="h-3.5 w-full" />
+        <Skeleton className="h-3.5 w-4/5" />
+        <Skeleton className="h-3.5 w-3/5" />
+      </div>
+    </div>
+  );
+}
+
 // The "geral" view — a professor's combined record teaching one discipline,
 // merged across every semester (offering) they've had it. Contrasts with
 // /opinioes/[id], which is always one specific semester's offering.
 export default function ProfessorDiscipline() {
-  if (process.env.NODE_ENV === 'production') {
-    return <UnderConstruction />;
-  }
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ProfessorDisciplineContent />
+    </Suspense>
+  );
+}
 
+function ProfessorDisciplineContent() {
   const params = useParams<{ disciplineId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
   const professor = searchParams.get('professor') ?? '';
+  const semesterInputId = useId();
 
   const [discipline, setDiscipline] = useState<Discipline | null | undefined>(undefined);
   const [stats, setStats] = useState<DisciplineProfessorStats | null | undefined>(undefined);
@@ -63,31 +79,25 @@ export default function ProfessorDiscipline() {
       .catch(() => setStats(null));
     api
       .getOfferingsByDiscipline(params.disciplineId)
-      .then((all) => setOfferings(all.filter((o) => o.professor === professor)));
+      .then((all) => setOfferings(all.filter((o) => o.professor === professor)))
+      .catch(() => setOfferings([]));
   }, [params.disciplineId, professor]);
 
   useEffect(() => {
     if (offerings.length === 0) return;
     Promise.all(
       offerings.map((o) => api.getOfferingComments(o.id).then((cs) => cs.map((c) => ({ ...c, semester: o.semester })))),
-    ).then((groups) => {
-      const merged = groups.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      setComments(merged);
-    });
+    )
+      .then((groups) => {
+        const merged = groups.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setComments(merged);
+      })
+      .catch(() => setComments([]));
   }, [offerings]);
 
   if (!professor || discipline === null) redirect('/opinioes');
   if (discipline === undefined) {
-    return (
-      <div>
-        <Skeleton className="h-[120px] rounded-lg my-2 mb-6" />
-        <div className="flex flex-col gap-2.5 max-w-[500px]">
-          <Skeleton className="h-3.5 w-full" />
-          <Skeleton className="h-3.5 w-4/5" />
-          <Skeleton className="h-3.5 w-3/5" />
-        </div>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   const sortedOfferings = [...offerings].sort((a, b) => b.semester.localeCompare(a.semester));
@@ -179,10 +189,22 @@ export default function ProfessorDiscipline() {
             Escolha, acima, o semestre que você cursou — se não estiver na lista, digite abaixo (ele é criado na hora).
           </p>
           <form onSubmit={handleGoToSemester} className="flex gap-1.5">
+            <label htmlFor={semesterInputId} className="sr-only">
+              Semestre cursado (ex: 2026.1)
+            </label>
             <input
+              id={semesterInputId}
+              name="semester"
               value={semesterInput}
-              onChange={(e) => setSemesterInput(e.target.value)}
+              onChange={(e) => {
+                setSemesterInput(e.target.value);
+                if (semesterError) setSemesterError('');
+              }}
               placeholder="2026.1"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={semesterError ? true : undefined}
               className="flex-1 min-w-0 border border-line bg-surface rounded-md py-2 px-3 text-13 text-ink outline-none"
             />
             <Button type="submit" disabled={creatingOffering}>

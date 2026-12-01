@@ -33,8 +33,11 @@ export const openapiDocument = {
 
     '/materials': {
       get: {
-        summary: 'List published materials for a discipline',
-        parameters: [{ name: 'disciplineId', in: 'query', required: true, schema: { type: 'string' } }],
+        summary: 'List published materials (optionally filtered by disciplineId and/or type, sorted by helpfulCount)',
+        parameters: [
+          { name: 'disciplineId', in: 'query', required: false, schema: { type: 'string' } },
+          { name: 'type', in: 'query', required: false, schema: { type: 'string', enum: ['prova', 'resumo', 'codigo', 'trabalho'] } },
+        ],
         responses: { '200': { description: 'OK' } },
       },
       post: {
@@ -45,6 +48,9 @@ export const openapiDocument = {
     },
     '/materials/pending': {
       get: { summary: 'Moderation queue (admin)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'OK' } } },
+    },
+    '/materials/{id}': {
+      get: { summary: 'Get material detail by id', responses: { '200': { description: 'OK' }, '404': { description: 'Not found' } } },
     },
     '/materials/{id}/download': {
       get: { summary: 'Download the file (streamed from local disk)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'OK' } } },

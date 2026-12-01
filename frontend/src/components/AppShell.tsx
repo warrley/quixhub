@@ -1,10 +1,7 @@
 'use client';
 
 import {
-  Bell,
   Calculator,
-  CalendarDays,
-  Ellipsis,
   FolderOpen,
   Home,
   LayoutGrid,
@@ -12,30 +9,19 @@ import {
   Moon,
   Search,
   Sun,
-  User,
-  Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Avatar } from './Avatar';
-import { currentUser } from '../data/mock';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTheme } from '../lib/theme';
 
-// mobileTab: shown directly in the mobile bottom bar. Everything else goes
-// behind "Mais" — 8 tabs don't fit a 390px bar (labels overflow/clip).
 const NAV_ITEMS = [
-  { to: '/', label: 'Início', icon: Home, end: true, mobileTab: true },
-  { to: '/catalogo', label: 'Catálogo', icon: LayoutGrid, mobileTab: true },
-  { to: '/opinioes', label: 'Opiniões', icon: MessageSquare, mobileTab: true },
+  { to: '/', label: 'Início', icon: Home, end: true },
+  { to: '/catalogo', label: 'Catálogo', icon: LayoutGrid },
+  { to: '/opinioes', label: 'Opiniões', icon: MessageSquare },
   { to: '/materiais', label: 'Materiais', icon: FolderOpen },
-  { to: '/calendario', label: 'Calendário', icon: CalendarDays },
-  { to: '/ira', label: 'IRA', icon: Calculator, mobileTab: true },
-  { to: '/fluxograma', label: 'Fluxograma', icon: Workflow },
-  { to: '/perfil', label: 'Perfil', icon: User },
+  { to: '/ira', label: 'IRA', icon: Calculator },
 ];
-const MOBILE_TABS = NAV_ITEMS.filter((item) => item.mobileTab);
-const MOBILE_MORE = NAV_ITEMS.filter((item) => !item.mobileTab);
 
 const MOBILE_TAB_BTN =
   'flex-1 min-w-0 flex flex-col items-center justify-center gap-1 no-underline font-heading font-semibold text-10 bg-transparent border-none cursor-pointer';
@@ -48,27 +34,80 @@ function isActivePath(pathname: string, to: string, end?: boolean) {
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
+function searchTargetForPath(pathname: string) {
+  if (pathname.startsWith('/opinioes')) return '/opinioes';
+  if (pathname.startsWith('/materiais')) return '/materiais';
+  return '/catalogo';
+}
+
+function HeaderSearchFallback() {
+  return (
+    <div className="flex-1 flex items-center gap-2 border border-line bg-surface rounded-full py-[9px] px-4 text-ink-3 text-13 max-w-[440px]">
+      <Search size={16} aria-hidden />
+      <span className="text-ink-3 text-13 truncate">Buscar disciplinas, códigos ou materiais...</span>
+    </div>
+  );
+}
+
+function HeaderSearch({ pathname }: { pathname: string }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const searchId = useId();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [value, setValue] = useState(urlQuery);
+
+  useEffect(() => {
+    setValue(urlQuery);
+  }, [urlQuery]);
+
+  const targetBase = searchTargetForPath(pathname);
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = value.trim();
+    router.push(q ? `${targetBase}?q=${encodeURIComponent(q)}` : targetBase);
+  }
+
+  return (
+    <search className="flex-1 max-w-[440px]">
+      <form
+        action={targetBase}
+        method="GET"
+        onSubmit={handleSubmit}
+        className="flex items-center gap-2 border border-line bg-surface rounded-full py-[7px] pr-2 pl-4 text-ink-3 text-13 focus-within:border-accent"
+      >
+        <Search size={16} aria-hidden />
+        <label htmlFor={searchId} className="sr-only">
+          Buscar no QuixHub
+        </label>
+        <input
+          id={searchId}
+          name="q"
+          type="search"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Buscar disciplinas, códigos ou materiais..."
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          className="border-none bg-transparent outline-none text-ink font-body text-13 flex-1 min-w-0"
+        />
+        <button
+          type="submit"
+          aria-label="Buscar"
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-ink-2 hover:bg-accent-tint hover:text-accent-dark cursor-pointer transition-colors"
+        >
+          <Search size={15} aria-hidden />
+        </button>
+      </form>
+    </search>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const pathname = usePathname();
-
-  // Remember which route the "Mais" menu was opened on, so navigating
-  // anywhere (link tap, back button) closes it without an extra effect.
-  const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
-  const moreOpen = moreOpenOn === pathname;
-  const moreActive = moreOpen || MOBILE_MORE.some(({ to, end }) => isActivePath(pathname, to, end));
-  const moreBtnRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return;
-      setMoreOpenOn(null);
-      moreBtnRef.current?.focus();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [moreOpen]);
 
   return (
     <div className="flex min-h-screen">
@@ -77,30 +116,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="w-[30px] h-[30px] rounded-[9px] bg-gradient-brand shadow-glow relative shrink-0 after:content-[''] after:absolute after:-right-[3px] after:-bottom-[3px] after:w-3 after:h-3 after:rounded after:bg-accent-2 after:border-2 after:border-surface" />
           <span className="font-heading font-bold text-lg">QuixHub</span>
         </div>
-        <nav className="flex flex-col gap-0.5 flex-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <Link
-              key={to}
-              href={to}
-              className={`flex items-center gap-3 py-[11px] px-3 rounded-md text-ink-2 font-heading font-semibold text-13-5 no-underline [transition:background-color_0.15s_ease,color_0.15s_ease] hover:bg-surface-sunken hover:text-ink ${isActivePath(pathname, to, end) ? 'bg-accent-tint text-accent-dark' : ''}`}
-            >
-              <Icon size={18} strokeWidth={2.25} />
-              {label}
-            </Link>
-          ))}
+        <nav aria-label="Navegação principal" className="flex flex-col gap-0.5 flex-1">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => {
+            const active = isActivePath(pathname, to, end);
+            return (
+              <Link
+                key={to}
+                href={to}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-3 py-[11px] px-3 rounded-md text-ink-2 font-heading font-semibold text-13-5 no-underline [transition:background-color_0.15s_ease,color_0.15s_ease] hover:bg-surface-sunken hover:text-ink ${active ? 'bg-accent-tint text-accent-dark font-bold' : ''}`}
+              >
+                <Icon size={18} strokeWidth={2.25} aria-hidden />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="border-t border-line pt-3">
-          <Link
-            href="/perfil"
-            className="flex items-center gap-2.5 p-2 rounded-md no-underline text-inherit [transition:background-color_0.15s_ease] hover:bg-surface-sunken"
-          >
-            <Avatar name={currentUser.name} size="sm" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-heading font-semibold text-13 text-ink truncate">{currentUser.name}</span>
-              <span className="block text-11 text-ink-3 truncate">{currentUser.course}</span>
-            </span>
-          </Link>
-        </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -108,19 +139,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Same max-width/padding box as <main>, so the search and the
               page content share a left edge on wide screens. */}
           <div className="flex items-center gap-3 max-w-[1200px] w-full mx-auto pt-4 px-4 pb-3 mid:pt-5 mid:px-8">
-            <div className="flex-1 flex items-center gap-2 border border-line bg-surface rounded-full py-[9px] px-4 text-ink-3 text-13 max-w-[420px]">
-              <Search size={16} />
-              <input
-                placeholder="Buscar disciplinas, materiais..."
-                className="border-none bg-transparent outline-none text-ink font-body text-13 flex-1"
-              />
-            </div>
+            <Suspense fallback={<HeaderSearchFallback />}>
+              <HeaderSearch pathname={pathname} />
+            </Suspense>
             <div className="flex items-center gap-2 ml-auto">
-              <button className={ICON_BTN} aria-label="Notificações">
-                <Bell size={17} />
-              </button>
-              <button className={ICON_BTN} onClick={toggle} aria-label="Alternar tema">
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              <button type="button" className={ICON_BTN} onClick={toggle} aria-label="Alternar tema">
+                {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>
             </div>
           </div>
@@ -129,38 +153,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="flex-1 px-4 pb-[100px] max-w-[1200px] w-full mx-auto mid:px-8 mid:pb-10">{children}</main>
       </div>
 
-      {moreOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-30 bg-[oklch(0%_0_0/32%)] motion-safe:animate-[fadeIn_0.15s_ease] mid:hidden"
-            onClick={() => setMoreOpenOn(null)}
-            aria-hidden
-          />
-          <div
-            id="mobile-more-menu"
-            className="fixed left-3 right-3 bottom-[80px] z-40 grid grid-cols-2 gap-1 p-2 rounded-lg border border-line bg-surface-raised shadow-lg motion-safe:animate-[pop_0.18s_ease] mid:hidden"
-          >
-            {MOBILE_MORE.map(({ to, label, icon: Icon, end }) => {
-              const active = isActivePath(pathname, to, end);
-              return (
-                <Link
-                  key={to}
-                  href={to}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setMoreOpenOn(null)}
-                  className={`flex items-center gap-3 py-3 px-3 rounded-md font-heading font-semibold text-13-5 no-underline ${active ? 'bg-accent-tint text-accent-dark' : 'text-ink-2 hover:bg-surface-sunken hover:text-ink'}`}
-                >
-                  <Icon size={18} strokeWidth={2.25} />
-                  {label}
-                </Link>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      <nav className="fixed bottom-0 left-0 right-0 h-[68px] flex items-stretch px-1 bg-[color-mix(in_oklab,var(--color-surface)_92%,transparent)] backdrop-blur-[12px] border-t border-line z-40 mid:hidden">
-        {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => {
+      <nav
+        aria-label="Navegação móvel"
+        className="fixed bottom-0 left-0 right-0 h-[68px] flex items-stretch px-1 bg-[color-mix(in_oklab,var(--color-surface)_92%,transparent)] backdrop-blur-[12px] border-t border-line z-40 mid:hidden"
+      >
+        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => {
           const active = isActivePath(pathname, to, end);
           return (
             <Link
@@ -169,22 +166,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-current={active ? 'page' : undefined}
               className={`${MOBILE_TAB_BTN} ${active ? 'text-accent' : 'text-ink-3'}`}
             >
-              <Icon size={19} strokeWidth={2.25} />
+              <Icon size={19} strokeWidth={2.25} aria-hidden />
               <span>{label}</span>
             </Link>
           );
         })}
-        <button
-          ref={moreBtnRef}
-          type="button"
-          aria-expanded={moreOpen}
-          aria-controls="mobile-more-menu"
-          onClick={() => setMoreOpenOn(moreOpen ? null : pathname)}
-          className={`${MOBILE_TAB_BTN} ${moreActive ? 'text-accent' : 'text-ink-3'}`}
-        >
-          <Ellipsis size={19} strokeWidth={2.25} />
-          <span>Mais</span>
-        </button>
       </nav>
     </div>
   );

@@ -4,7 +4,9 @@ import { makeDiscipline, makeUser } from '../../test/factories.js';
 import {
   createMaterial,
   getMaterialById,
+  getMaterialDetail,
   listPending,
+  listPublished,
   listPublishedByDiscipline,
   markHelpful,
   setMaterialStatus,
@@ -88,5 +90,84 @@ describe('markHelpful', () => {
     const discipline = await getMaterialById(material.id);
     const [row] = await listPublishedByDiscipline(discipline!.disciplineId);
     expect(row.helpfulCount).toBe(1);
+  });
+});
+
+describe('listPublished', () => {
+  it('lists published materials across disciplines filtered by type and sorted by helpfulCount', async () => {
+    const discA = await makeDiscipline({ id: 'disc-a', name: 'Algoritmos', code: 'QXD0001' });
+    const discB = await makeDiscipline({ id: 'disc-b', name: 'Bancos', code: 'QXD0002' });
+    const voter1 = await makeUser();
+    const voter2 = await makeUser();
+
+    const lessHelpful = await makeMaterial({
+      disciplineId: discA.id,
+      type: 'prova',
+      title: 'Prova antiga',
+      status: 'published',
+    });
+    const moreHelpful = await makeMaterial({
+      disciplineId: discB.id,
+      type: 'prova',
+      title: 'Prova muito útil',
+      status: 'published',
+    });
+    await makeMaterial({
+      disciplineId: discA.id,
+      type: 'resumo',
+      title: 'Resumo de aula',
+      status: 'published',
+    });
+    await makeMaterial({
+      disciplineId: discA.id,
+      type: 'prova',
+      title: 'Pendente',
+      status: 'pending',
+    });
+
+    await markHelpful(moreHelpful.id, voter1.id);
+    await markHelpful(moreHelpful.id, voter2.id);
+    await markHelpful(lessHelpful.id, voter1.id);
+
+    const provas = await listPublished({ type: 'prova' });
+    expect(provas.map((m) => m.title)).toEqual(['Prova muito útil', 'Prova antiga']);
+    expect(provas[0].disciplineName).toBe('Bancos');
+    expect(provas[0].disciplineCode).toBe('QXD0002');
+  });
+});
+
+describe('getMaterialDetail', () => {
+  it('enforces visibility for pending materials and reports hasVoted for the viewer', async () => {
+    const disc = await makeDiscipline({ name: 'Redes', code: 'QXD0099' });
+    const owner = await makeUser({ name: 'Owner' });
+    const other = await makeUser({ name: 'Other' });
+    const admin = await makeUser({ name: 'Admin', role: 'admin' });
+
+    const published = await makeMaterial({
+      disciplineId: disc.id,
+      uploaderId: owner.id,
+      status: 'published',
+      title: 'Publicado',
+    });
+    const pending = await makeMaterial({
+      disciplineId: disc.id,
+      uploaderId: owner.id,
+      status: 'pending',
+      title: 'Em revisão',
+    });
+
+    await markHelpful(published.id, other.id);
+
+    const anonView = await getMaterialDetail(published.id);
+    expect(anonView?.disciplineName).toBe('Redes');
+    expect(anonView?.hasVoted).toBe(false);
+
+    const voterView = await getMaterialDetail(published.id, { id: other.id, role: other.role });
+    expect(voterView?.hasVoted).toBe(true);
+
+    expect(await getMaterialDetail(pending.id)).toBeNull();
+    expect(await getMaterialDetail(pending.id, { id: other.id, role: other.role })).toBeNull();
+    expect((await getMaterialDetail(pending.id, { id: owner.id, role: owner.role }))?.title).toBe('Em revisão');
+    expect((await getMaterialDetail(pending.id, { id: admin.id, role: admin.role }))?.title).toBe('Em revisão');
   });
 });

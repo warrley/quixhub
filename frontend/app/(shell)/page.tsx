@@ -1,100 +1,223 @@
 'use client';
 
-import { UnderConstruction } from '@/components/UnderConstruction';
-
-import { ArrowUpRight, BookOpen, Calculator, ChevronRight, Compass, MessageSquare, Plus } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Calculator, ChevronRight, Compass, FolderOpen, MessageSquare, Plus } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { DisciplineCard } from '@/components/DisciplineCard';
 import { EmptyState } from '@/components/EmptyState';
-import { EventChip } from '@/components/EventChip';
 import { Greeting } from '@/components/Greeting';
 import { MaterialCard } from '@/components/MaterialCard';
+import { CardSkeleton, RowSkeleton } from '@/components/Skeleton';
 import { Tag } from '@/components/Tag';
-import { MOCK_TODAY, currentUser, disciplineById, disciplines, materials } from '@/data/mock';
-import { IRA_DISTRIBUTIONS } from '@/data/iraDistribution';
-import { useCalendar } from '@/lib/calendarStore';
+import type { Discipline, Material } from '@/data/types';
+import { api } from '@/lib/api';
+import { computeIra, isEntryPredicted } from '@/lib/ira';
+import type { CampusStudent } from '@/lib/iraCampus';
+import type { CampusSnapshotRequest, CampusSnapshotResponse } from '@/lib/iraCampusApi';
+import { normalizeCourse } from '@/lib/iraCampusData';
 import { useIra } from '@/lib/iraStore';
-import { clampIra, truncatedNormalCdf } from '@/lib/statistics';
+import { clampIra } from '@/lib/statistics';
+import { useTrackedDisciplines } from '@/lib/trackedDisciplinesStore';
 
 // Shortcuts render as compact rows with a tinted icon tile — deliberately not
 // the accent-bar card, so they don't read as one more discipline card.
 const QUICK_LINKS = [
-  { href: '/catalogo', icon: BookOpen, tile: 'bg-accent-tint text-accent-dark', title: 'Catálogo', description: 'Encontre disciplinas e materiais de estudo.' },
+  { href: '/catalogo', icon: BookOpen, tile: 'bg-accent-tint text-accent-dark', title: 'Catálogo', description: 'Encontre disciplinas, ementas e turmas do campus.' },
   { href: '/opinioes', icon: MessageSquare, tile: 'bg-accent-2-tint text-accent-2-ink', title: 'Opiniões', description: 'Veja como é a disciplina com cada professor.' },
+  { href: '/materiais', icon: FolderOpen, tile: 'bg-accent-4-tint text-accent-4-dark', title: 'Materiais', description: 'Provas, resumos e códigos enviados pela turma.' },
   { href: '/ira', icon: Calculator, tile: 'bg-accent-3-tint text-accent-3-dark', title: 'Calculadora de IRA', description: 'Importe seu histórico e veja sua posição no curso.' },
 ] as const;
 
-const DAY_MS = 86_400_000;
-
-function daysUntil(iso: string) {
-  return Math.round((Date.parse(`${iso}T00:00:00`) - Date.parse(`${MOCK_TODAY}T00:00:00`)) / DAY_MS);
-}
-
-function relativeDay(days: number) {
-  if (days === 0) return 'hoje';
-  if (days === 1) return 'amanhã';
-  return `em ${days} dias`;
+interface StoredIraIdentity {
+  claimed?: CampusStudent | null;
+  studentName?: string | null;
 }
 
 export default function Home() {
-  if (process.env.NODE_ENV === 'production') {
-    return <UnderConstruction />;
-  }
-  return <HomeDashboard />;
-}
+  const { state, ira } = useIra();
+  const { trackedIds, hydrated: trackedHydrated } = useTrackedDisciplines();
 
-function HomeDashboard() {
-  const { ira } = useIra();
-  const { events } = useCalendar();
+  const [identity, setIdentity] = useState<StoredIraIdentity>({});
+  const [snapshot, setSnapshot] = useState<CampusSnapshotResponse | null>(null);
+  const [allDisciplines, setAllDisciplines] = useState<Discipline[] | null>(null);
+  const [allMaterials, setAllMaterials] = useState<Material[] | null>(null);
 
-  const dist = IRA_DISTRIBUTIONS[currentUser.course];
-  const percentile =
-    ira && dist?.mean && dist?.std ? truncatedNormalCdf(clampIra(ira), dist.mean, dist.std, 10) * 100 : null;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('quixhub-ira-identity');
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredIraIdentity;
+        setIdentity({
+          claimed: parsed.claimed ?? null,
+          studentName: typeof parsed.studentName === 'string' ? parsed.studentName : null,
+        });
+      }
+    } catch {
+      // ignore invalid stored state
+    }
+  }, []);
 
-  const trackedDisciplines = disciplines.filter((d) => d.tracked);
-  const trackedIds = new Set(trackedDisciplines.map((d) => d.id));
-  const recentMaterials = materials
-    .filter((m) => m.status === 'published' && trackedIds.has(m.disciplineId))
-    .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
-    .slice(0, 4);
-  const materialsTotal = trackedDisciplines.reduce((sum, d) => sum + d.materialsCount, 0);
+  useEffect(() => {
+    api
+      .getDisciplines()
+      .then(setAllDisciplines)
+      .catch(() => setAllDisciplines([]));
+    api
+      .getMaterials()
+      .then(setAllMaterials)
+      .catch(() => setAllMaterials([]));
+  }, []);
 
-  const upcomingEvents = events
-    .filter((e) => daysUntil(e.date) >= 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const nextEvent = upcomingEvents[0];
-  const eventsThisWeek = upcomingEvents.filter((e) => daysUntil(e.date) < 7).length;
+  const hasSimulated = useMemo(() => state.entries.some((e) => isEntryPredicted(e)), [state.entries]);
+  const officialIra = useMemo(
+    () => (hasSimulated ? computeIra(state.entries.filter((e) => !isEntryPredicted(e))) : ira),
+    [hasSimulated, state.entries, ira],
+  );
+  const hasPdf = useMemo(() => state.entries.some((e) => e.source === 'pdf'), [state.entries]);
+  const claimedCourse = normalizeCourse(identity.claimed?.course);
+
+  useEffect(() => {
+    if (ira === null) {
+      setSnapshot(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const payload: CampusSnapshotRequest = {
+        ira: officialIra ?? ira,
+        referenceIra: officialIra ?? ira,
+        ghostIra: null,
+        predictedIra: hasSimulated ? ira : null,
+        course: claimedCourse,
+        myCourse: claimedCourse,
+        group: 'ativos',
+        rankingFilter: {
+          scope: claimedCourse ? 'curso' : 'campus',
+          cohort: 'ativos',
+          fromIngresso: '2023.1',
+          toIngresso: '2026.1',
+        },
+        podiumSize: 5,
+        usePredictedRanking: false,
+        ingresso: identity.claimed?.ingresso ?? null,
+        inferredIngresso: null,
+        claimed: identity.claimed ?? null,
+        hasPdf,
+      };
+      try {
+        const res = await fetch('/api/ira/campus', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as CampusSnapshotResponse;
+        setSnapshot(data);
+      } catch {
+        // ignore aborted or offline fetch
+      }
+    }, 60);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [ira, officialIra, hasSimulated, claimedCourse, identity.claimed, hasPdf]);
+
+  const trackedDisciplines = useMemo(() => {
+    if (!allDisciplines) return [];
+    return allDisciplines.filter((d) => trackedIds.has(d.id));
+  }, [allDisciplines, trackedIds]);
+
+  const featuredDisciplines = useMemo(() => {
+    if (!allDisciplines) return [];
+    return [...allDisciplines]
+      .filter((d) => !trackedIds.has(d.id))
+      .sort((a, b) => b.materialsCount + b.responses - (a.materialsCount + a.responses))
+      .slice(0, 4);
+  }, [allDisciplines, trackedIds]);
+
+  const recentMaterials = useMemo(() => {
+    if (!allMaterials) return [];
+    const trackedOnly = trackedIds.size > 0 ? allMaterials.filter((m) => trackedIds.has(m.disciplineId)) : [];
+    const pool = trackedOnly.length > 0 ? trackedOnly : allMaterials;
+    return [...pool].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 4);
+  }, [allMaterials, trackedIds]);
+
+  const trackedMaterialsTotal = useMemo(
+    () => trackedDisciplines.reduce((sum, d) => sum + d.materialsCount, 0),
+    [trackedDisciplines],
+  );
+
+  const trimmedName = identity.studentName?.trim();
+  const firstName = trimmedName ? trimmedName.split(/\s+/)[0] : null;
+  const displayedIra = officialIra ?? ira;
+  const percentile = snapshot?.available ? snapshot.distribution.percentile : null;
+  const topPercent = percentile !== null ? Math.max(0.1, 100 - percentile) : null;
 
   return (
     <div>
       <section className="relative overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm mt-2 mb-8">
         <div className="absolute inset-0 bg-gradient-hero pointer-events-none" aria-hidden />
         <div className="relative flex flex-col gap-5 p-5 mid:p-6 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-4 min-w-0">
-            <Avatar name={currentUser.name} size="lg" />
+          {trimmedName && firstName ? (
+            <div className="flex items-center gap-4 min-w-0">
+              <Avatar name={trimmedName} size="lg" />
+              <div className="min-w-0">
+                <p className="text-13 text-ink-2">
+                  <Greeting />
+                </p>
+                <h1 className="font-heading font-bold text-25 leading-tight text-ink">{firstName}</h1>
+                <p className="text-12-5 text-ink-2 mt-0.5 truncate">
+                  {claimedCourse ? `${claimedCourse} · UFC Quixadá` : 'UFC Quixadá'}
+                </p>
+              </div>
+            </div>
+          ) : (
             <div className="min-w-0">
               <p className="text-13 text-ink-2">
                 <Greeting />
               </p>
-              <h1 className="font-heading font-bold text-25 leading-tight text-ink">{currentUser.name.split(' ')[0]}</h1>
-              <p className="text-12-5 text-ink-2 mt-0.5 truncate">{currentUser.course} · UFC Quixadá</p>
+              <h1 className="font-heading font-bold text-25 leading-tight text-ink">Bem-vindo ao QuixHub</h1>
+              <p className="text-12-5 text-ink-2 mt-0.5">
+                Materiais, opiniões de turmas e calculadora de IRA da UFC Quixadá.
+              </p>
             </div>
-          </div>
-          {/* Phones get the next event on its own full-width row — three
+          )}
+
+          {/* Phones get the first stat on its own full-width row — three
               tiles side by side at 390px truncate every label. */}
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 xl:w-[520px] xl:shrink-0">
             <HeroStat
               className="col-span-2 sm:col-span-1"
-              label="Próximo evento"
-              value={nextEvent ? relativeDay(daysUntil(nextEvent.date)) : '—'}
-              hint={nextEvent ? nextEvent.title : 'Nada agendado'}
+              label="Acompanhadas"
+              value={trackedHydrated && allDisciplines !== null ? String(trackedDisciplines.length) : '—'}
+              hint={
+                trackedDisciplines.length > 0
+                  ? trackedDisciplines.length === 1
+                    ? 'disciplina ativa'
+                    : 'disciplinas ativas'
+                  : 'explore o catálogo'
+              }
             />
-            <HeroStat label="Próx. 7 dias" value={String(eventsThisWeek)} hint={eventsThisWeek === 1 ? 'evento' : 'eventos'} />
-            <HeroStat label="Materiais" value={String(materialsTotal)} hint="nas suas disciplinas" />
+            <HeroStat
+              label="Materiais"
+              value={
+                allMaterials === null
+                  ? '—'
+                  : String(trackedDisciplines.length > 0 ? trackedMaterialsTotal : allMaterials.length)
+              }
+              hint={trackedDisciplines.length > 0 ? 'nas suas disciplinas' : 'publicados pela turma'}
+            />
+            <HeroStat
+              label="Seu IRA"
+              value={displayedIra !== null ? clampIra(displayedIra).toFixed(2) : '—'}
+              hint={topPercent !== null ? `Top ${topPercent.toFixed(1)}%` : displayedIra !== null ? 'calculado' : 'importe o SIGAA'}
+            />
           </dl>
         </div>
       </section>
@@ -110,7 +233,12 @@ function HomeDashboard() {
                 </SectionLink>
               }
             />
-            {trackedDisciplines.length === 0 ? (
+            {!trackedHydrated || (trackedIds.size > 0 && allDisciplines === null) ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CardSkeleton />
+                <CardSkeleton />
+              </div>
+            ) : trackedDisciplines.length === 0 ? (
               <EmptyState
                 icon={<Compass size={26} />}
                 title="Nenhuma disciplina"
@@ -135,9 +263,17 @@ function HomeDashboard() {
                 </SectionLink>
               }
             />
-            {recentMaterials.length === 0 ? (
-              <Card padding="md">
-                <p className="text-13 text-ink-2">Ainda não há materiais nas disciplinas que você acompanha.</p>
+            {allMaterials === null ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <RowSkeleton />
+                <RowSkeleton />
+              </div>
+            ) : recentMaterials.length === 0 ? (
+              <Card padding="md" className="flex items-center justify-between flex-wrap gap-3">
+                <p className="text-13 text-ink-2">Ainda não há materiais publicados — que tal enviar o primeiro?</p>
+                <ButtonLink href="/materiais/enviar" variant="secondary" size="sm">
+                  Enviar material
+                </ButtonLink>
               </Card>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -147,34 +283,45 @@ function HomeDashboard() {
               </div>
             )}
           </section>
+
+          <section>
+            <SectionHeader
+              title="Disciplinas em destaque"
+              action={
+                <SectionLink href="/catalogo">
+                  Ver catálogo <ChevronRight size={14} strokeWidth={2.5} />
+                </SectionLink>
+              }
+            />
+            {allDisciplines === null ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <CardSkeleton key={i} />
+                ))}
+              </div>
+            ) : featuredDisciplines.length === 0 ? (
+              <Card padding="md">
+                <p className="text-13 text-ink-2">Nenhuma disciplina disponível no momento.</p>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {featuredDisciplines.map((d) => (
+                  <DisciplineCard key={d.id} discipline={d} />
+                ))}
+              </div>
+            )}
+          </section>
         </div>
 
         <div className="flex flex-col gap-8 min-w-0">
           <section>
             <SectionHeader title="Seu desempenho" />
-            <PerformanceCard ira={ira} percentile={percentile} course={currentUser.course} />
-          </section>
-
-          <section>
-            <SectionHeader
-              title="Próximos eventos"
-              action={
-                <SectionLink href="/calendario">
-                  Calendário <ChevronRight size={14} strokeWidth={2.5} />
-                </SectionLink>
-              }
+            <PerformanceCard
+              ira={displayedIra}
+              predictedIra={hasSimulated && ira !== null ? ira : null}
+              snapshot={snapshot}
+              course={claimedCourse}
             />
-            {upcomingEvents.length === 0 ? (
-              <Card padding="md">
-                <p className="text-13 text-ink-2">Nenhum evento agendado para os próximos dias.</p>
-              </Card>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {upcomingEvents.slice(0, 3).map((e) => (
-                  <EventChip key={e.id} event={e} discipline={disciplineById(e.disciplineId)} />
-                ))}
-              </div>
-            )}
           </section>
 
           <section>
@@ -216,7 +363,7 @@ function HeroStat({ label, value, hint, className }: { label: string; value: str
       className={`min-w-0 rounded-md border border-line bg-[color-mix(in_oklab,var(--color-surface)_75%,transparent)] px-3 py-2.5 sm:px-4 sm:py-3 ${className ?? ''}`}
     >
       <dt className="font-heading font-bold text-10-5 uppercase tracking-[0.04em] text-ink-2 truncate">{label}</dt>
-      <dd className="font-heading font-bold text-17 sm:text-19 text-ink mt-0.5 truncate">{value}</dd>
+      <dd className="font-heading font-bold text-17 sm:text-19 text-ink mt-0.5 truncate tabular-nums">{value}</dd>
       <dd className="text-11 sm:text-11-5 text-ink-2 truncate" title={hint}>
         {hint}
       </dd>
@@ -248,7 +395,17 @@ function SectionLink({ href, children }: { href: string; children: ReactNode }) 
   );
 }
 
-function PerformanceCard({ ira, percentile, course }: { ira: number | null; percentile: number | null; course: string }) {
+function PerformanceCard({
+  ira,
+  predictedIra,
+  snapshot,
+  course,
+}: {
+  ira: number | null;
+  predictedIra: number | null;
+  snapshot: CampusSnapshotResponse | null;
+  course: string | null;
+}) {
   if (ira === null) {
     return (
       <Card padding="md">
@@ -270,21 +427,32 @@ function PerformanceCard({ ira, percentile, course }: { ira: number | null; perc
     );
   }
 
+  const percentile = snapshot?.available ? snapshot.distribution.percentile : null;
+  const topPercent = percentile !== null ? Math.max(0.1, 100 - percentile) : null;
+  const scopeLabel = course ?? 'Campus';
+
   return (
     <Card padding="md">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-12-5 font-semibold text-ink-2">IRA atual</div>
-          <div className="font-heading font-bold text-28 leading-tight text-ink">{clampIra(ira).toFixed(2)}</div>
+          <div className="font-heading font-bold text-28 leading-tight text-ink tabular-nums">
+            {clampIra(ira).toFixed(2)}
+          </div>
+          {predictedIra !== null && (
+            <div className="mt-1.5">
+              <Tag tone="accent2">Previsão: {clampIra(predictedIra).toFixed(2)}</Tag>
+            </div>
+          )}
         </div>
-        {percentile !== null && <Tag tone="accent3">Top {(100 - percentile).toFixed(1)}%</Tag>}
+        {topPercent !== null && <Tag tone="accent3">Top {topPercent.toFixed(1)}%</Tag>}
       </div>
-      {percentile !== null && (
+      {snapshot?.available && percentile !== null && (
         <div className="mt-4">
           <div
             className="relative h-2 rounded-full bg-surface-sunken"
             role="img"
-            aria-label={`Melhor que ${Math.round(percentile)}% dos alunos de ${course}`}
+            aria-label={`Melhor que ${Math.round(percentile)}% dos alunos (${scopeLabel})`}
           >
             <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-brand" style={{ width: `${percentile}%` }} />
             <div
@@ -293,7 +461,8 @@ function PerformanceCard({ ira, percentile, course }: { ira: number | null; perc
             />
           </div>
           <p className="text-xs text-ink-2 mt-2">
-            Melhor que {Math.round(percentile)}% dos alunos de {course}.
+            {snapshot.distribution.rank}º de {snapshot.distribution.totalCount} ({scopeLabel}) · Melhor que{' '}
+            {Math.round(percentile)}%.
           </p>
         </div>
       )}

@@ -21,7 +21,10 @@ export default function EventDetail() {
   if (process.env.NODE_ENV === 'production') {
     return <UnderConstruction />;
   }
+  return <EventDetailContent />;
+}
 
+function EventDetailContent() {
   const params = useParams<{ id: string }>();
   const { events, confirmEvent } = useCalendar();
   const event = events.find((e) => e.id === params.id);

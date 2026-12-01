@@ -27,7 +27,10 @@ export default function Calendar() {
   if (process.env.NODE_ENV === 'production') {
     return <UnderConstruction />;
   }
+  return <CalendarContent />;
+}
 
+function CalendarContent() {
   const { events, addEvent } = useCalendar();
   const [cursor, setCursor] = useState(new Date(2026, 6, 1));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
