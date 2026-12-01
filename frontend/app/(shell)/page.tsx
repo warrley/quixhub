@@ -10,6 +10,7 @@ import { DisciplineCard } from '@/components/DisciplineCard';
 import { EmptyState } from '@/components/EmptyState';
 import { Greeting } from '@/components/Greeting';
 import { MaterialCard } from '@/components/MaterialCard';
+import { MenuTodayCard } from '@/components/menu/MenuTodayCard';
 import { CardSkeleton, RowSkeleton } from '@/components/Skeleton';
 import { Tag } from '@/components/Tag';
 import type { Discipline, Material } from '@/data/types';
@@ -314,6 +315,18 @@ export default function Home() {
         </div>
 
         <div className="flex flex-col gap-8 min-w-0">
+          <section>
+            <SectionHeader
+              title="Hoje no RU"
+              action={
+                <SectionLink href="/cardapio">
+                  Ver semana <ChevronRight size={14} strokeWidth={2.5} />
+                </SectionLink>
+              }
+            />
+            <MenuTodayCard />
+          </section>
+
           <section>
             <SectionHeader title="Seu desempenho" />
             <PerformanceCard

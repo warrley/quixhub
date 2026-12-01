@@ -129,3 +129,42 @@ export interface FluxogramaState {
   edges: FluxogramaEdge[];
   updatedAt: string;
 }
+
+// RU menu — mirrors backend/src/modules/menu (scraped from the UFC site).
+export type MealKind = 'desjejum' | 'almoco' | 'jantar';
+
+export interface MenuItem {
+  name: string;
+  /** Allergen keys from the source, e.g. `lactose`, `gluten`. */
+  allergens: string[];
+}
+
+export interface MenuCategory {
+  /** Stable key, e.g. `principal`, `vegetariano`, `guarnicao`. */
+  key: string;
+  label: string;
+  items: MenuItem[];
+}
+
+export interface Meal {
+  kind: MealKind;
+  label: string;
+  categories: MenuCategory[];
+}
+
+export interface DayMenu {
+  date: string;
+  status: 'published' | 'not_published' | 'error';
+  meals: Meal[];
+  sourceUrl: string;
+}
+
+export interface WeekMenu {
+  restaurant: { id: number; name: string; url: string };
+  weekStart: string;
+  weekEnd: string;
+  today: string;
+  prevWeek: string | null;
+  nextWeek: string | null;
+  days: DayMenu[];
+}

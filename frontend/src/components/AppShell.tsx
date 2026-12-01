@@ -9,6 +9,7 @@ import {
   Moon,
   Search,
   Sun,
+  Utensils,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { to: '/opinioes', label: 'Opiniões', icon: MessageSquare },
   { to: '/materiais', label: 'Materiais', icon: FolderOpen },
   { to: '/ira', label: 'IRA', icon: Calculator },
+  { to: '/cardapio', label: 'Cardápio', icon: Utensils },
 ];
 
 const MOBILE_TAB_BTN =

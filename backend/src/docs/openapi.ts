@@ -138,6 +138,26 @@ export const openapiDocument = {
     '/calendar/{id}/confirmation': {
       post: { summary: 'Confirm or unconfirm attendance', security: [{ cookieAuth: [] }], responses: { '204': { description: 'No content' } } },
     },
+
+    '/menu': {
+      get: {
+        summary:
+          "RU Quixadá menu for one week (Mon–Fri), scraped from the UFC site and cached in memory. Each day has status published | not_published | error; prevWeek/nextWeek are null at the edge of the allowed window (8 weeks back, 2 ahead)",
+        parameters: [
+          {
+            name: 'week',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', format: 'date' },
+            description: 'Any date in the wanted week. Defaults to the current week (next week on Sat/Sun), in America/Fortaleza time',
+          },
+        ],
+        responses: { '200': { description: 'OK' }, '400': { description: 'Invalid date or week outside the allowed window' } },
+      },
+    },
+    '/menu/today': {
+      get: { summary: "Today's RU Quixadá menu (America/Fortaleza date)", responses: { '200': { description: 'OK' } } },
+    },
   },
   components: {
     securitySchemes: {
