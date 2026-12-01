@@ -9,6 +9,7 @@ import { calendarRouter } from "./modules/calendar/calendar.routes.js";
 import { disciplinesRouter } from "./modules/disciplines/disciplines.routes.js";
 import { feedbackRouter } from "./modules/feedback/feedback.routes.js";
 import { materialsRouter } from "./modules/materials/materials.routes.js";
+import { menuRouter } from "./modules/menu/menu.routes.js";
 import { offeringsRouter } from "./modules/offerings/offerings.routes.js";
 import { openapiDocument } from "./docs/openapi.js";
 
@@ -30,6 +31,7 @@ server.use('/api/materials', materialsRouter);
 server.use('/api/offerings', offeringsRouter);
 server.use('/api/feedback', feedbackRouter);
 server.use('/api/calendar', calendarRouter);
+server.use('/api/menu', menuRouter);
 
 
 const port = process.env.PORT ?? 4000;
