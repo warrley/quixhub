@@ -1,4 +1,5 @@
 import type {
+  DayMenu,
   Discipline,
   DisciplineProfessorStats,
   FeedbackComment,
@@ -8,6 +9,7 @@ import type {
   OfferingSearchResult,
   OfferingStats,
   OfferingWithDiscipline,
+  WeekMenu,
 } from '@/data/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
@@ -109,4 +111,9 @@ export const api = {
     request<{ stats: Record<string, DisciplineProfessorStats[]> }>(
       `/feedback/discipline-stats?ids=${encodeURIComponent(disciplineIds.join(','))}`,
     ).then((r) => r.stats),
+
+  /** `week` is any date in the wanted week (YYYY-MM-DD); omitted → the backend's default week. */
+  getWeekMenu: (week?: string) =>
+    request<{ menu: WeekMenu }>(week ? `/menu?week=${encodeURIComponent(week)}` : '/menu').then((r) => r.menu),
+  getTodayMenu: () => request<{ day: DayMenu }>('/menu/today').then((r) => r.day),
 };

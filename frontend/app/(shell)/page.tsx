@@ -10,6 +10,7 @@ import { Card } from '@/components/Card';
 import { DisciplineCard } from '@/components/DisciplineCard';
 import { EmptyState } from '@/components/EmptyState';
 import { Greeting } from '@/components/Greeting';
+import { MenuTodayCard } from '@/components/menu/MenuTodayCard';
 import { Tag } from '@/components/Tag';
 import { currentUser, disciplines } from '@/data/mock';
 import { IRA_DISTRIBUTIONS } from '@/data/iraDistribution';
@@ -66,6 +67,10 @@ export default function Home() {
             </Card>
           </Link>
         ))}
+      </div>
+
+      <div className="mb-8">
+        <MenuTodayCard />
       </div>
 
       <div className="mb-8">

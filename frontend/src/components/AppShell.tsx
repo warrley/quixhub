@@ -12,6 +12,7 @@ import {
   Search,
   Sun,
   User,
+  Utensils,
   Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { to: '/calendario', label: 'Calendário', icon: CalendarDays },
   { to: '/ira', label: 'IRA', icon: Calculator },
   { to: '/fluxograma', label: 'Fluxograma', icon: Workflow },
+  { to: '/cardapio', label: 'Cardápio', icon: Utensils },
   { to: '/perfil', label: 'Perfil', icon: User },
 ];
 
