@@ -34,7 +34,12 @@ export default function Login() {
       <form onSubmit={handleSubmit}>
         <TextField
           label="E-mail"
+          name="email"
           type="email"
+          autoComplete="email"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           placeholder="seu.nome@alu.ufc.br"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -42,17 +47,14 @@ export default function Login() {
         />
         <TextField
           label="Senha"
+          name="password"
           type="password"
+          autoComplete="current-password"
           placeholder="••••••••••"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <div className="text-right -mt-2 mb-5">
-          <a href="#" className="text-12-5 font-semibold no-underline" onClick={(e) => e.preventDefault()}>
-            Esqueci minha senha
-          </a>
-        </div>
         {error && <p className="text-13 text-danger mb-4">{error}</p>}
         <Button type="submit" block disabled={submitting}>
           {submitting ? 'Entrando...' : 'Entrar'}

@@ -4,6 +4,7 @@ import type {
   DisciplineProfessorStats,
   FeedbackComment,
   Material,
+  MaterialType,
   MyFeedback,
   Offering,
   OfferingSearchResult,
@@ -30,10 +31,16 @@ function flattenError(error: unknown): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  const headers = new Headers(init?.headers);
+  if (init?.body && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
-    credentials: 'include',
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     ...init,
+    credentials: 'include',
+    headers,
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -41,6 +48,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+function parseFilenameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const plainMatch = /filename="([^"]+)"|filename=([^;]+)/i.exec(header);
+  const raw = plainMatch?.[1] ?? plainMatch?.[2];
+  return raw ? raw.trim() : null;
 }
 
 export interface CurrentUser {
@@ -73,9 +95,50 @@ export const api = {
   getDisciplines: () => request<{ disciplines: Discipline[] }>('/disciplines').then((r) => r.disciplines),
   getDiscipline: (id: string) => request<{ discipline: Discipline }>(`/disciplines/${id}`).then((r) => r.discipline),
 
+  getMaterials: (params?: { disciplineId?: string; type?: MaterialType }) => {
+    const qs = new URLSearchParams();
+    if (params?.disciplineId) qs.set('disciplineId', params.disciplineId);
+    if (params?.type) qs.set('type', params.type);
+    const suffix = qs.toString();
+    return request<{ materials: Material[] }>(`/materials${suffix ? `?${suffix}` : ''}`).then((r) => r.materials);
+  },
   getMaterialsByDiscipline: (disciplineId: string) =>
     request<{ materials: Material[] }>(`/materials?disciplineId=${encodeURIComponent(disciplineId)}`).then(
       (r) => r.materials,
+    ),
+  getMaterial: (id: string) =>
+    request<{ material: Material }>(`/materials/${encodeURIComponent(id)}`).then((r) => r.material),
+  uploadMaterial: (formData: FormData) =>
+    request<{ material: Material }>('/materials', { method: 'POST', body: formData }).then((r) => r.material),
+  markMaterialHelpful: (id: string) =>
+    request<void>(`/materials/${encodeURIComponent(id)}/helpful`, { method: 'POST' }),
+  downloadMaterial: async (id: string, fallbackName: string) => {
+    const res = await fetch(`${API_BASE}/materials/${encodeURIComponent(id)}/download`, {
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, body.error ? flattenError(body.error) : `Request failed: ${res.status}`);
+    }
+    const blob = await res.blob();
+    const filename = parseFilenameFromDisposition(res.headers.get('Content-Disposition')) || fallbackName;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  getPendingMaterials: () => request<{ materials: Material[] }>('/materials/pending').then((r) => r.materials),
+  approveMaterial: (id: string) =>
+    request<{ material: Material }>(`/materials/${encodeURIComponent(id)}/approve`, { method: 'POST' }).then(
+      (r) => r.material,
+    ),
+  rejectMaterial: (id: string) =>
+    request<{ material: Material }>(`/materials/${encodeURIComponent(id)}/reject`, { method: 'POST' }).then(
+      (r) => r.material,
     ),
 
   getOfferingsByDiscipline: (disciplineId: string) =>

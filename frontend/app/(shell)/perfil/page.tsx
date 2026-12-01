@@ -34,7 +34,10 @@ export default function Profile() {
   if (process.env.NODE_ENV === 'production') {
     return <UnderConstruction />;
   }
+  return <ProfileContent />;
+}
 
+function ProfileContent() {
   const router = useRouter();
   const { ira } = useIra();
   const [trackedIds, setTrackedIds] = useState(new Set(disciplines.filter((d) => d.tracked).map((d) => d.id)));

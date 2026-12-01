@@ -65,10 +65,14 @@ export type MaterialType = 'prova' | 'resumo' | 'codigo' | 'trabalho';
 export interface Material {
   id: string;
   disciplineId: string;
+  disciplineName?: string;
+  disciplineCode?: string;
   type: MaterialType;
   title: string;
   fileKind: string;
+  note?: string | null;
   helpfulCount: number;
+  hasVoted?: boolean;
   addedAt: string;
   anonymous: boolean;
   uploader?: string;
