@@ -1,9 +1,10 @@
-import { writeFile } from 'node:fs/promises';
+import { access, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RequestHandler } from 'express';
 import { z } from 'zod';
+import { compressUploadedFile } from '../../lib/fileCompression.js';
 import { moderateMaterial } from '../../lib/materialModeration.js';
-import { buildObjectKey, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
+import { buildObjectKey, deleteStoredFile, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
 import { getDisciplineById } from '../disciplines/disciplines.service.js';
 import {
   createMaterial,
@@ -86,6 +87,12 @@ export const create: RequestHandler = async (req, res) => {
     return;
   }
 
+  const prepared = await compressUploadedFile({
+    fileName: req.file.originalname,
+    mimeType: req.file.mimetype,
+    buffer: req.file.buffer,
+  });
+
   const moderation = await moderateMaterial({
     disciplineName: discipline.name,
     disciplineCode: discipline.code,
@@ -93,9 +100,9 @@ export const create: RequestHandler = async (req, res) => {
     type: input.type,
     title: input.title,
     note: input.note,
-    fileName: req.file.originalname,
-    mimeType: req.file.mimetype,
-    buffer: req.file.buffer,
+    fileName: prepared.fileName,
+    mimeType: prepared.mimeType,
+    buffer: prepared.buffer,
   });
 
   if (moderation.decision === 'reject') {
@@ -106,15 +113,16 @@ export const create: RequestHandler = async (req, res) => {
     return;
   }
 
-  const storageKey = buildObjectKey(input.disciplineId, req.file.originalname);
+  const storageKey = buildObjectKey(input.disciplineId, prepared.fileName);
   await ensureUploadDir(storageKey);
-  await writeFile(resolveStoragePath(storageKey), req.file.buffer);
+  await writeFile(resolveStoragePath(storageKey), prepared.buffer);
 
   const status = moderation.decision === 'approve' ? 'published' : 'pending';
   const moderationReason = moderation.decision === 'approve' ? null : moderation.reason;
 
   const material = await createMaterial({
     ...input,
+    fileKind: prepared.fileKind ?? input.fileKind,
     storageKey,
     uploaderId: req.user!.id,
     status,
@@ -139,11 +147,18 @@ export const downloadMaterial: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
+  const filePath = resolveStoragePath(material.storageKey);
+  try {
+    await access(filePath);
+  } catch {
+    res.status(404).json({ error: 'Material file not found' });
+    return;
+  }
   const ext = path.extname(material.storageKey);
   const downloadName =
     ext && !material.title.toLowerCase().endsWith(ext.toLowerCase()) ? `${material.title}${ext}` : material.title;
   res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-  res.download(resolveStoragePath(material.storageKey), downloadName);
+  res.download(filePath, downloadName);
 };
 
 export const helpful: RequestHandler = async (req, res) => {
@@ -181,10 +196,14 @@ export const reject: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
-  const material = await setMaterialStatus(safeId.data, 'rejected');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.slice(0, 300) : undefined;
+  const material = await setMaterialStatus(safeId.data, 'rejected', reason);
   if (!material) {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
+  await deleteStoredFile(material.storageKey).catch((err) => {
+    console.warn('[materials] failed to delete rejected file:', err instanceof Error ? err.message : err);
+  });
   res.json({ material });
 };

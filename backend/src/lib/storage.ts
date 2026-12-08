@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 // Local-disk storage for now (no S3/MinIO dependency) — swap this file for an
@@ -27,6 +27,16 @@ export function resolveStoragePath(storageKey: string) {
 export async function ensureUploadDir(storageKey: string) {
   const dir = path.dirname(resolveStoragePath(storageKey));
   await mkdir(dir, { recursive: true });
+}
+
+export async function deleteStoredFile(storageKey: string) {
+  try {
+    await unlink(resolveStoragePath(storageKey));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      throw err;
+    }
+  }
 }
 
 export { UPLOAD_DIR };
