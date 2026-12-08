@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { feedback, offerings } from '../../db/schema.js';
+import { disciplines, feedback, offerings } from '../../db/schema.js';
+
+export type CommentStatus = 'published' | 'pending' | 'rejected';
 
 export interface FeedbackInput {
   materialQuality?: number;
@@ -10,6 +12,8 @@ export interface FeedbackInput {
   attendance?: string;
   groupWork?: string;
   comment?: string | null;
+  commentStatus?: CommentStatus;
+  moderationReason?: string | null;
 }
 
 // Irreversible without FEEDBACK_SALT (server-only secret) — this is the only
@@ -42,6 +46,63 @@ export async function getMyFeedback(userId: string, offeringId: string) {
   return db.query.feedback.findFirst({
     where: and(eq(feedback.offeringId, offeringId), eq(feedback.voterHash, hash)),
   });
+}
+
+// Lists every opinion submitted by `userId` without storing `userId` on the
+// `feedback` table: derives the per-offering salted hash only for offerings
+// that currently have feedback, then matches exact `(offeringId, voterHash)`.
+export async function listMyFeedback(userId: string) {
+  const activeOfferings = await db
+    .selectDistinct({
+      offeringId: offerings.id,
+      disciplineId: offerings.disciplineId,
+      disciplineName: disciplines.name,
+      disciplineCode: disciplines.code,
+      professor: offerings.professor,
+      semester: offerings.semester,
+    })
+    .from(feedback)
+    .innerJoin(offerings, eq(feedback.offeringId, offerings.id))
+    .innerJoin(disciplines, eq(offerings.disciplineId, disciplines.id));
+
+  if (activeOfferings.length === 0) return [];
+
+  const offeringByKey = new Map<string, (typeof activeOfferings)[number]>();
+  const hashes: string[] = [];
+  for (const o of activeOfferings) {
+    const hash = voterHash(userId, o.offeringId);
+    hashes.push(hash);
+    offeringByKey.set(`${o.offeringId}:${hash}`, o);
+  }
+
+  const rows = await db.query.feedback.findMany({
+    where: inArray(feedback.voterHash, hashes),
+    orderBy: (f, { desc: orderDesc }) => orderDesc(f.createdAt),
+  });
+
+  return rows
+    .map((r) => {
+      const meta = offeringByKey.get(`${r.offeringId}:${r.voterHash}`);
+      if (!meta) return null;
+      return {
+        offeringId: r.offeringId,
+        disciplineId: meta.disciplineId,
+        disciplineName: meta.disciplineName,
+        disciplineCode: meta.disciplineCode,
+        professor: meta.professor,
+        semester: meta.semester,
+        materialQuality: r.materialQuality,
+        examDifficulty: r.examDifficulty,
+        workDifficulty: r.workDifficulty,
+        attendance: r.attendance,
+        groupWork: r.groupWork,
+        comment: r.comment,
+        commentStatus: r.commentStatus,
+        moderationReason: r.moderationReason,
+        createdAt: r.createdAt.toISOString(),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 }
 
 export async function deleteMyFeedback(userId: string, offeringId: string) {
@@ -85,12 +146,77 @@ export async function getOfferingStats(offeringId: string) {
 
 export async function getComments(offeringId: string) {
   const rows = await db.query.feedback.findMany({
-    where: and(eq(feedback.offeringId, offeringId), isNotNull(feedback.comment)),
+    where: and(
+      eq(feedback.offeringId, offeringId),
+      eq(feedback.commentStatus, 'published'),
+      isNotNull(feedback.comment),
+    ),
     orderBy: (f, { desc }) => desc(f.createdAt),
   });
   return rows
     .filter((r) => typeof r.comment === 'string' && r.comment.trim().length > 0)
     .map((r) => ({ comment: r.comment as string, createdAt: r.createdAt.toISOString() }));
+}
+
+export async function listPendingComments() {
+  const rows = await db
+    .select({
+      id: feedback.id,
+      offeringId: feedback.offeringId,
+      disciplineId: offerings.disciplineId,
+      disciplineName: disciplines.name,
+      disciplineCode: disciplines.code,
+      professor: offerings.professor,
+      semester: offerings.semester,
+      comment: feedback.comment,
+      moderationReason: feedback.moderationReason,
+      createdAt: feedback.createdAt,
+    })
+    .from(feedback)
+    .innerJoin(offerings, eq(feedback.offeringId, offerings.id))
+    .innerJoin(disciplines, eq(offerings.disciplineId, disciplines.id))
+    .where(and(eq(feedback.commentStatus, 'pending'), isNotNull(feedback.comment)))
+    .orderBy(desc(feedback.createdAt));
+
+  return rows
+    .filter((r) => typeof r.comment === 'string' && r.comment.trim().length > 0)
+    .map((r) => ({
+      id: r.id,
+      offeringId: r.offeringId,
+      disciplineId: r.disciplineId,
+      disciplineName: r.disciplineName,
+      disciplineCode: r.disciplineCode,
+      professor: r.professor,
+      semester: r.semester,
+      comment: r.comment as string,
+      moderationReason: r.moderationReason,
+      createdAt: r.createdAt.toISOString(),
+    }));
+}
+
+export async function setCommentStatus(
+  feedbackId: string,
+  status: 'published' | 'rejected',
+  reason?: string | null,
+) {
+  const existing = await db.query.feedback.findFirst({ where: eq(feedback.id, feedbackId) });
+  if (!existing) return null;
+
+  const nextReason =
+    status === 'published'
+      ? null
+      : (reason?.trim() ||
+        'Comentário não aprovado pela moderação por não seguir as diretrizes de respeito da plataforma.');
+
+  const [row] = await db
+    .update(feedback)
+    .set({
+      commentStatus: status,
+      moderationReason: nextReason,
+    })
+    .where(eq(feedback.id, feedbackId))
+    .returning();
+  return row ?? null;
 }
 
 // Aggregates by professor — every offering of this discipline, across

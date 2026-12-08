@@ -1,8 +1,16 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express, { urlencoded } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({
+  path: path.resolve(__dirname, "../.env"),
+  override: process.env.NODE_ENV !== "production",
+});
 
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { calendarRouter } from "./modules/calendar/calendar.routes.js";
@@ -14,7 +22,6 @@ import { offeringsRouter } from "./modules/offerings/offerings.routes.js";
 import { openapiDocument } from "./docs/openapi.js";
 
 const server = express();
-dotenv.config();
 
 server.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000', credentials: true }));
 server.use(helmet());

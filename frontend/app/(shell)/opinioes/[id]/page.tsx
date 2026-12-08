@@ -9,6 +9,7 @@ import { Dialog } from '@/components/Dialog';
 import { FeedbackForm } from '@/components/FeedbackForm';
 import { StatBar } from '@/components/StatBar';
 import { Tag } from '@/components/Tag';
+import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { Skeleton } from '@/components/Skeleton';
 import type { FeedbackComment, Offering, OfferingStats, OfferingWithDiscipline } from '@/data/types';
@@ -27,16 +28,22 @@ const GROUP_WORK_LABEL: Record<string, string> = {
 
 export default function OfferingDetail() {
   const params = useParams<{ id: string }>();
+  const { show } = useToast();
   const [offering, setOffering] = useState<OfferingWithDiscipline | null | undefined>(undefined);
   const [stats, setStats] = useState<OfferingStats | null>(null);
   const [comments, setComments] = useState<FeedbackComment[]>([]);
   const [siblings, setSiblings] = useState<Offering[]>([]);
+  const [hasMyOpinion, setHasMyOpinion] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   function load() {
     api.getOffering(params.id).then(setOffering).catch(() => setOffering(null));
     api.getOfferingStats(params.id).then(setStats);
     api.getOfferingComments(params.id).then(setComments);
+    api
+      .getMyFeedback(params.id)
+      .then((mine) => setHasMyOpinion(Boolean(mine)))
+      .catch(() => setHasMyOpinion(false));
   }
 
   useEffect(load, [params.id]);
@@ -132,7 +139,7 @@ export default function OfferingDetail() {
         <div>
           <div className="mb-4">
             <Button block onClick={() => setDialogOpen(true)}>
-              <MessageSquare size={16} /> Dar minha opinião
+              <MessageSquare size={16} /> {hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
             </Button>
           </div>
 
@@ -146,11 +153,20 @@ export default function OfferingDetail() {
         </div>
       </div>
 
-      <Dialog open={dialogOpen} title="Dar minha opinião" onClose={() => setDialogOpen(false)}>
+      <Dialog
+        open={dialogOpen}
+        title={hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
+        onClose={() => setDialogOpen(false)}
+      >
         <FeedbackForm
           offeringId={offering.id}
-          onSubmitted={() => {
+          onSubmitted={(commentStatus) => {
             setDialogOpen(false);
+            if (commentStatus === 'pending') {
+              show('Opinião salva! Seu comentário entrou em revisão antes de ficar público.');
+            } else {
+              show('Opinião salva com sucesso!');
+            }
             load();
           }}
         />

@@ -5,6 +5,9 @@ import {
   getComments,
   getDisciplineStats,
   getOfferingStats,
+  listMyFeedback,
+  listPendingComments,
+  setCommentStatus,
   submitFeedback,
 } from './feedback.service.js';
 
@@ -91,17 +94,60 @@ describe('getOfferingStats', () => {
   });
 });
 
-describe('getComments', () => {
-  it('only returns feedback rows that have a comment, newest first', async () => {
+describe('getComments & comment moderation', () => {
+  it('only returns feedback rows that have a published comment, newest first', async () => {
     const discipline = await makeDiscipline();
     const offering = await makeOffering({ disciplineId: discipline.id });
     await makeFeedback({ offeringId: offering.id, comment: null });
     await makeFeedback({ offeringId: offering.id, comment: 'segunda opinião' });
+    await submitFeedback('user-pending', offering.id, {
+      materialQuality: 4,
+      comment: 'aguardando revisão',
+      commentStatus: 'pending',
+      moderationReason: 'Caso ambíguo',
+    });
 
     const comments = await getComments(offering.id);
-
     expect(comments).toHaveLength(1);
     expect(comments[0].comment).toBe('segunda opinião');
+
+    const pending = await listPendingComments();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].comment).toBe('aguardando revisão');
+    expect(pending[0].moderationReason).toBe('Caso ambíguo');
+    expect(pending[0]).not.toHaveProperty('voterHash');
+  });
+
+  it('publishes pending comments on approve and hides them on reject while preserving numeric stats', async () => {
+    const discipline = await makeDiscipline();
+    const offering = await makeOffering({ disciplineId: discipline.id });
+    const rowA = await submitFeedback('user-a', offering.id, {
+      materialQuality: 5,
+      comment: 'dica aprovada',
+      commentStatus: 'pending',
+      moderationReason: 'Revisão manual',
+    });
+    const rowB = await submitFeedback('user-b', offering.id, {
+      materialQuality: 3,
+      comment: 'texto rejeitado',
+      commentStatus: 'pending',
+      moderationReason: 'Possível ataque pessoal',
+    });
+
+    await setCommentStatus(rowA.id, 'published');
+    await setCommentStatus(rowB.id, 'rejected');
+
+    const comments = await getComments(offering.id);
+    expect(comments).toHaveLength(1);
+    expect(comments[0].comment).toBe('dica aprovada');
+
+    const pending = await listPendingComments();
+    expect(pending).toHaveLength(0);
+
+    // Structured metrics remain counted for both reviews
+    const stats = await getOfferingStats(offering.id);
+    expect(stats.totalReviews).toBe(2);
+    expect(stats.materialQuality).toBe(4);
   });
 });
 
@@ -132,5 +178,44 @@ describe('getDisciplineStats', () => {
     const result = await getDisciplineStats(discipline.id);
 
     expect(result).toHaveLength(0);
+  });
+});
+
+describe('listMyFeedback', () => {
+  it('returns only the requesting user opinions with moderation status and reason without leaking voterHash', async () => {
+    const discA = await makeDiscipline({ id: 'disc-a', name: 'Algoritmos', code: 'QXD0001' });
+    const discB = await makeDiscipline({ id: 'disc-b', name: 'Redes', code: 'QXD0002' });
+    const offA = await makeOffering({ disciplineId: discA.id, professor: 'Prof A', semester: '2026.1' });
+    const offB = await makeOffering({ disciplineId: discB.id, professor: 'Prof B', semester: '2025.2' });
+
+    await submitFeedback('user-1', offA.id, {
+      materialQuality: 5,
+      comment: 'Ótimas listas',
+      commentStatus: 'published',
+    });
+    const pendingRow = await submitFeedback('user-1', offB.id, {
+      examDifficulty: 4,
+      comment: 'Texto rejeitado',
+      commentStatus: 'pending',
+      moderationReason: 'Encaminhado para revisão manual porque a verificação automática estava temporariamente indisponível.',
+    });
+    await setCommentStatus(pendingRow.id, 'rejected');
+
+    await submitFeedback('user-2', offA.id, {
+      materialQuality: 2,
+      comment: 'Opinião de outra pessoa',
+      commentStatus: 'published',
+    });
+
+    const mine = await listMyFeedback('user-1');
+
+    expect(mine).toHaveLength(2);
+    expect(mine.every((m) => !('voterHash' in m))).toBe(true);
+    const byOffering = Object.fromEntries(mine.map((m) => [m.offeringId, m]));
+    expect(byOffering[offA.id].commentStatus).toBe('published');
+    expect(byOffering[offA.id].disciplineName).toBe('Algoritmos');
+    expect(byOffering[offB.id].commentStatus).toBe('rejected');
+    expect(byOffering[offB.id].moderationReason).toContain('não aprovado pela moderação');
+    expect(byOffering[offB.id].moderationReason).not.toContain('indisponível');
   });
 });

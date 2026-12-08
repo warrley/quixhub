@@ -1,4 +1,5 @@
 import type {
+  CommentStatus,
   DayMenu,
   Discipline,
   DisciplineProfessorStats,
@@ -6,10 +7,12 @@ import type {
   Material,
   MaterialType,
   MyFeedback,
+  MyFeedbackItem,
   Offering,
   OfferingSearchResult,
   OfferingStats,
   OfferingWithDiscipline,
+  PendingComment,
   WeekMenu,
 } from '@/data/types';
 
@@ -157,13 +160,24 @@ export const api = {
     ),
 
   submitFeedback: (offeringId: string, data: SubmitFeedbackInput) =>
-    request<{ ok: true }>('/feedback', { method: 'POST', body: JSON.stringify({ offeringId, ...data }) }),
+    request<{ ok: true; commentStatus: CommentStatus | null }>('/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ offeringId, ...data }),
+    }),
+  getPendingComments: () =>
+    request<{ comments: PendingComment[] }>('/feedback/pending').then((r) => r.comments),
+  approveComment: (id: string) =>
+    request<{ ok: true }>(`/feedback/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  rejectComment: (id: string) =>
+    request<{ ok: true }>(`/feedback/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
   getOfferingStats: (offeringId: string) =>
     request<{ stats: OfferingStats }>(`/feedback/offering/${offeringId}/stats`).then((r) => r.stats),
   getOfferingComments: (offeringId: string) =>
     request<{ comments: FeedbackComment[] }>(`/feedback/offering/${offeringId}/comments`).then((r) => r.comments),
   getMyFeedback: (offeringId: string) =>
     request<{ feedback: MyFeedback | null }>(`/feedback/offering/${offeringId}/mine`).then((r) => r.feedback),
+  getMyFeedbackList: () =>
+    request<{ feedback: MyFeedbackItem[] }>('/feedback/mine').then((r) => r.feedback),
   deleteMyFeedback: (offeringId: string) =>
     request<void>(`/feedback/offering/${offeringId}/mine`, { method: 'DELETE' }),
   getDisciplineStats: (disciplineId: string) =>
