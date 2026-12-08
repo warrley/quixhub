@@ -1,4 +1,5 @@
 import type {
+  CalendarEvent,
   CommentStatus,
   DayMenu,
   Discipline,
@@ -205,4 +206,29 @@ export const api = {
   getWeekMenu: (week?: string) =>
     request<{ menu: WeekMenu }>(week ? `/menu?week=${encodeURIComponent(week)}` : '/menu').then((r) => r.menu),
   getTodayMenu: () => request<{ day: DayMenu }>('/menu/today').then((r) => r.day),
+
+  getCalendarEvents: (from: string, to: string) =>
+    request<{ events: CalendarEvent[] }>(
+      `/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ).then((r) => r.events),
+  getCalendarEvent: (id: string) =>
+    request<{ event: CalendarEvent }>(`/calendar/${encodeURIComponent(id)}`).then((r) => r.event),
+  createCalendarEvent: (data: {
+    disciplineId: string;
+    title: string;
+    date: string;
+    kind: CalendarEvent['kind'];
+    linkedMaterialId?: string;
+  }) =>
+    request<{ event: CalendarEvent }>('/calendar', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }).then((r) => r.event),
+  setCalendarConfirmation: (id: string, confirmed: boolean) =>
+    request<void>(`/calendar/${encodeURIComponent(id)}/confirmation`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmed }),
+    }),
+  deleteCalendarEvent: (id: string) =>
+    request<void>(`/calendar/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

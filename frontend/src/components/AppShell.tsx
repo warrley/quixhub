@@ -2,6 +2,7 @@
 
 import {
   Calculator,
+  CalendarDays,
   FolderOpen,
   Home,
   LayoutGrid,
@@ -26,12 +27,13 @@ import { api, type CurrentUser } from '../lib/api';
 import { useTheme } from '../lib/theme';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Início', icon: Home, end: true, tourId: 'nav-home' },
-  { to: '/catalogo', label: 'Catálogo', icon: LayoutGrid, tourId: 'nav-catalogo' },
-  { to: '/opinioes', label: 'Opiniões', icon: MessageSquare, tourId: 'nav-opinioes' },
-  { to: '/materiais', label: 'Materiais', icon: FolderOpen, tourId: 'nav-materiais' },
-  { to: '/ira', label: 'IRA', icon: Calculator, tourId: 'nav-ira' },
-  { to: '/cardapio', label: 'Cardápio', icon: Utensils, tourId: 'nav-cardapio' },
+  { to: '/', label: 'Início', mobileLabel: 'Início', icon: Home, end: true, tourId: 'nav-home' },
+  { to: '/catalogo', label: 'Catálogo', mobileLabel: 'Catálogo', icon: LayoutGrid, tourId: 'nav-catalogo' },
+  { to: '/opinioes', label: 'Opiniões', mobileLabel: 'Opiniões', icon: MessageSquare, tourId: 'nav-opinioes' },
+  { to: '/materiais', label: 'Materiais', mobileLabel: 'Materiais', icon: FolderOpen, tourId: 'nav-materiais' },
+  { to: '/calendario', label: 'Calendário', mobileLabel: 'Agenda', icon: CalendarDays, tourId: 'nav-calendario' },
+  { to: '/ira', label: 'IRA', mobileLabel: 'IRA', icon: Calculator, tourId: 'nav-ira' },
+  { to: '/cardapio', label: 'Cardápio', mobileLabel: 'RU', icon: Utensils, tourId: 'nav-cardapio' },
 ];
 
 const MOBILE_TAB_BTN =
@@ -324,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Navegação móvel"
           className="fixed bottom-0 left-0 right-0 h-[68px] flex items-stretch px-1 bg-[color-mix(in_oklab,var(--color-surface)_92%,transparent)] backdrop-blur-[12px] border-t border-line z-40 mid:hidden"
         >
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end, tourId }) => {
+          {NAV_ITEMS.map(({ to, mobileLabel, icon: Icon, end, tourId }) => {
             const active = isActivePath(pathname, to, end);
             return (
               <Link
@@ -335,7 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={`${MOBILE_TAB_BTN} ${active ? 'text-accent' : 'text-ink-3'}`}
               >
                 <Icon size={19} strokeWidth={2.25} aria-hidden="true" />
-                <span>{label}</span>
+                <span>{mobileLabel}</span>
               </Link>
             );
           })}

@@ -436,12 +436,31 @@ export const PAGE_TOURS: Record<TourPageKey, { label: string; steps: TourStep[] 
     label: 'Calendário',
     steps: [
       {
-        id: 'cal-overview',
-        badge: 'Agenda colaborativa',
-        title: 'Provas e entregas da turma',
+        id: 'cal-filter',
+        badge: 'Suas disciplinas',
+        title: 'Filtre pelas cadeiras que você segue',
         description:
-          'Visualize datas de provas e trabalhos por dia no calendário mensal e proponha novos eventos para a comunidade confirmar.',
-        placement: 'center',
+          'Alterne entre "Minhas disciplinas" (as que você acompanha no catálogo) e "Todas do campus" para focar só nas suas provas e entregas.',
+        target: 'calendario-filter',
+        placement: 'bottom',
+      },
+      {
+        id: 'cal-add',
+        badge: 'Colaborativo',
+        title: 'Marque provas, entregas e seminários',
+        description:
+          'Qualquer aluno pode cadastrar uma data importante. As suas disciplinas acompanhadas aparecem primeiro na lista!',
+        target: 'calendario-add',
+        placement: 'bottom',
+      },
+      {
+        id: 'cal-grid',
+        badge: 'Visão mensal',
+        title: 'Clique em um dia para filtrar',
+        description:
+          'Os pontos coloridos indicam eventos cadastrados. Toque em qualquer dia para ver somente as datas marcadas nele.',
+        target: 'calendario-grid',
+        placement: 'top',
       },
     ],
   },

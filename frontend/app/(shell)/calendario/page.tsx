@@ -1,15 +1,21 @@
 'use client';
 
-import { UnderConstruction } from '@/components/UnderConstruction';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Button } from '@/components/Button';
+import { CalendarDays, ChevronLeft, ChevronRight, Compass, Lock, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Button, ButtonLink } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { Dialog } from '@/components/Dialog';
-import { SelectField, TextField } from '@/components/Field';
+import { EmptyState } from '@/components/EmptyState';
 import { EventChip } from '@/components/EventChip';
+import { SelectField, TextField } from '@/components/Field';
 import { PageHero } from '@/components/PageHero';
-import { useCalendar } from '@/lib/calendarStore';
-import { MOCK_TODAY, disciplineById, disciplines } from '@/data/mock';
+import { RowSkeleton } from '@/components/Skeleton';
+import { TagButton } from '@/components/Tag';
+import { useToast } from '@/components/Toast';
+import type { CalendarEvent, Discipline } from '@/data/types';
+import { ApiError, api } from '@/lib/api';
+import { useTrackedDisciplines } from '@/lib/trackedDisciplinesStore';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -20,25 +26,135 @@ const DISCIPLINE_DOT: Record<string, string> = {
   accent4: 'var(--color-accent-4)',
 };
 
-function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+function toLocalIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 export default function Calendar() {
-  if (process.env.NODE_ENV === 'production') {
-    return <UnderConstruction />;
-  }
-  return <CalendarContent />;
-}
+  const { trackedIds, hydrated: trackedHydrated } = useTrackedDisciplines();
+  const { show } = useToast();
 
-function CalendarContent() {
-  const { events, addEvent } = useCalendar();
-  const [cursor, setCursor] = useState(new Date(2026, 6, 1));
+  const todayIso = useMemo(() => toLocalIso(new Date()), []);
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+
+  const [events, setEvents] = useState<CalendarEvent[] | null>(null);
+  const [disciplines, setDisciplines] = useState<Discipline[]>([]);
+  const [scope, setScope] = useState<'tracked' | 'all'>('tracked');
+  const [scopeInitialized, setScopeInitialized] = useState(false);
+  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState({ title: '', disciplineId: disciplines[0].id, date: '2026-07-20', kind: 'prova' as const });
 
-  const monthLabel = cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [form, setForm] = useState<{
+    title: string;
+    disciplineId: string;
+    date: string;
+    kind: CalendarEvent['kind'];
+  }>({
+    title: '',
+    disciplineId: '',
+    date: todayIso,
+    kind: 'prova',
+  });
+
+  // Default to "Minhas disciplinas" when user follows at least one, or "Todas" otherwise.
+  useEffect(() => {
+    if (!trackedHydrated || scopeInitialized) return;
+    setScope(trackedIds.size > 0 ? 'tracked' : 'all');
+    setScopeInitialized(true);
+  }, [trackedHydrated, trackedIds.size, scopeInitialized]);
+
+  useEffect(() => {
+    api
+      .getDisciplines()
+      .then((list) => {
+        const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
+        setDisciplines(sorted);
+      })
+      .catch(() => setDisciplines([]));
+  }, []);
+
+  const monthRange = useMemo(() => {
+    const from = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const to = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    return { from: toLocalIso(from), to: toLocalIso(to) };
+  }, [cursor]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setEvents(null);
+    api
+      .getCalendarEvents(monthRange.from, monthRange.to)
+      .then((list) => {
+        if (!cancelled) setEvents(list);
+      })
+      .catch(() => {
+        if (!cancelled) setEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [monthRange.from, monthRange.to]);
+
+  const disciplineMap = useMemo(() => new Map(disciplines.map((d) => [d.id, d])), [disciplines]);
+  const trackedDisciplines = useMemo(
+    () => disciplines.filter((d) => trackedIds.has(d.id)),
+    [disciplines, trackedIds],
+  );
+  const otherDisciplines = useMemo(
+    () => disciplines.filter((d) => !trackedIds.has(d.id)),
+    [disciplines, trackedIds],
+  );
+
+  // Pick a sensible default discipline when opening the modal.
+  function openCreateDialog() {
+    setFormError(null);
+    setNeedsLogin(false);
+    const defaultDisc =
+      selectedDisciplineId ?? trackedDisciplines[0]?.id ?? disciplines[0]?.id ?? '';
+    setForm((cur) => ({
+      ...cur,
+      disciplineId: cur.disciplineId || defaultDisc,
+      date: selectedDay ?? todayIso,
+    }));
+    setDialogOpen(true);
+  }
+
+  const scopedEvents = useMemo(() => {
+    if (!events) return [];
+    let list = events;
+    if (scope === 'tracked') {
+      list = list.filter((e) => trackedIds.has(e.disciplineId));
+    }
+    if (selectedDisciplineId) {
+      list = list.filter((e) => e.disciplineId === selectedDisciplineId);
+    }
+    return list;
+  }, [events, scope, trackedIds, selectedDisciplineId]);
+
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const e of scopedEvents) {
+      const list = map.get(e.date) ?? [];
+      list.push(e);
+      map.set(e.date, list);
+    }
+    return map;
+  }, [scopedEvents]);
+
+  const displayedEvents = useMemo(
+    () => (selectedDay ? scopedEvents.filter((e) => e.date === selectedDay) : scopedEvents),
+    [scopedEvents, selectedDay],
+  );
 
   const days = useMemo(() => {
     const year = cursor.getFullYear();
@@ -60,152 +176,350 @@ function CalendarContent() {
     return cells;
   }, [cursor]);
 
-  const today = MOCK_TODAY;
+  const monthLabel = cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
-  const eventsByDate = useMemo(() => {
-    const map = new Map<string, typeof events>();
-    for (const e of events) {
-      const list = map.get(e.date) ?? [];
-      list.push(e);
-      map.set(e.date, list);
+  async function handleCreateEvent(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setNeedsLogin(false);
+
+    if (!form.title.trim()) {
+      setFormError('Informe um título para o evento.');
+      return;
     }
-    return map;
-  }, [events]);
+    if (!form.disciplineId) {
+      setFormError('Selecione uma disciplina.');
+      return;
+    }
 
-  const displayedEvents = selectedDay ? events.filter((e) => e.date === selectedDay) : events;
+    setSubmitting(true);
+    try {
+      const created = await api.createCalendarEvent({
+        title: form.title.trim(),
+        disciplineId: form.disciplineId,
+        date: form.date,
+        kind: form.kind,
+      });
+      setEvents((cur) =>
+        [...(cur ?? []), created].sort((a, b) => a.date.localeCompare(b.date)),
+      );
+      setDialogOpen(false);
+      setForm({ title: '', disciplineId: form.disciplineId, date: form.date, kind: 'prova' });
+      show('Evento adicionado ao calendário!');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setNeedsLogin(true);
+      } else {
+        setFormError(err instanceof ApiError ? err.message : 'Não foi possível adicionar o evento.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div>
       <PageHero
         kicker="Agenda Colaborativa · UFC Quixadá"
         title="Calendário"
-        subtitle="Prazos e provas das suas disciplinas acompanhadas."
+        subtitle="Provas, entregas e seminários das disciplinas que você acompanha no campus."
         tourPageKey="calendario"
         actions={
-          <Button size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus size={15} aria-hidden="true" /> Adicionar evento
+          <Button size="sm" onClick={openCreateDialog} data-tour="calendario-add">
+            <Plus size={15} aria-hidden="true" /> Marcar evento
           </Button>
         }
       />
 
-      <div className="flex items-center gap-2.5 mb-4">
-        <button
-          className="w-8 h-8 rounded-full border border-line bg-surface flex items-center justify-center cursor-pointer text-ink-2 hover:bg-accent-tint hover:text-accent-dark"
-          onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <span className="font-heading font-bold text-15 min-w-[150px] text-center capitalize">{monthLabel}</span>
-        <button
-          className="w-8 h-8 rounded-full border border-line bg-surface flex items-center justify-center cursor-pointer text-ink-2 hover:bg-accent-tint hover:text-accent-dark"
-          onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
-        >
-          <ChevronRight size={16} />
-        </button>
+      <div
+        data-tour="calendario-filter"
+        className="flex items-center justify-between gap-3 flex-wrap mb-5"
+      >
+        <div className="flex items-center gap-2 flex-wrap">
+          <TagButton
+            tone={scope === 'tracked' ? 'selected' : 'outline'}
+            onClick={() => {
+              setScope('tracked');
+              setSelectedDisciplineId(null);
+            }}
+          >
+            Minhas disciplinas ({trackedIds.size})
+          </TagButton>
+          <TagButton
+            tone={scope === 'all' ? 'selected' : 'outline'}
+            onClick={() => {
+              setScope('all');
+              setSelectedDisciplineId(null);
+            }}
+          >
+            Todas do campus
+          </TagButton>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            aria-label="Mês anterior"
+            onClick={() => {
+              setSelectedDay(null);
+              setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1));
+            }}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+          </Button>
+          <span className="font-heading font-bold text-14-5 min-w-[148px] text-center capitalize text-ink">
+            {monthLabel}
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            aria-label="Próximo mês"
+            onClick={() => {
+              setSelectedDay(null);
+              setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1));
+            }}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 mb-8">
-        {WEEKDAYS.map((w) => (
-          <div key={w} className="text-center text-10-5 font-bold text-ink-3 pb-1.5 uppercase">
-            {w}
-          </div>
-        ))}
-        {days.map(({ date, inMonth }) => {
-          const iso = isoDate(date);
-          const dayEvents = eventsByDate.get(iso) ?? [];
-          return (
-            <div
-              key={iso}
-              className={`aspect-square rounded-md border border-line bg-surface p-1.5 flex flex-col gap-3px cursor-pointer min-h-14 [transition:border-color_0.15s_ease] hover:border-line-strong ${!inMonth ? 'opacity-35' : ''} ${iso === today ? 'border-accent shadow-[0_0_0_1px_var(--color-accent)]' : ''}`}
-              onClick={() => setSelectedDay(selectedDay === iso ? null : iso)}
-            >
-              <span className="text-11 font-semibold text-ink-2">{date.getDate()}</span>
-              <div className="flex gap-3px flex-wrap">
-                {dayEvents.map((e) => {
-                  const d = disciplineById(e.disciplineId);
-                  return (
-                    <span
-                      key={e.id}
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ background: d ? DISCIPLINE_DOT[d.accent] : 'var(--color-ink-3)' }}
-                    />
-                  );
-                })}
+      {scope === 'tracked' && trackedHydrated && trackedIds.size === 0 ? (
+        <div className="mb-6">
+          <EmptyState
+            icon={<Compass size={26} />}
+            title="Você ainda não segue nenhuma disciplina"
+            description="Acompanhe suas cadeiras no catálogo para ver aqui apenas as provas e entregas delas — ou visualize todas do campus."
+            action={
+              <div className="flex gap-2 flex-wrap justify-center">
+                <ButtonLink href="/catalogo" size="sm">
+                  Explorar catálogo
+                </ButtonLink>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setScope('all')}>
+                  Ver todas do campus
+                </Button>
               </div>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          {trackedDisciplines.length > 0 && scope === 'tracked' && (
+            <div className="flex gap-1.5 flex-wrap mb-4">
+              {trackedDisciplines.map((d) => {
+                const active = selectedDisciplineId === d.id;
+                return (
+                  <TagButton
+                    key={d.id}
+                    tone={active ? 'selected' : 'outline'}
+                    onClick={() => setSelectedDisciplineId(active ? null : d.id)}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: active ? 'currentColor' : DISCIPLINE_DOT[d.accent] }}
+                      aria-hidden="true"
+                    />
+                    {d.name}
+                  </TagButton>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          )}
 
-      <div className="flex gap-4 flex-wrap mb-8">
-        {disciplines
-          .filter((d) => d.tracked)
-          .map((d) => (
-            <div key={d.id} className="flex items-center gap-1.5 text-11-5 text-ink-2 font-medium">
-              <span className="w-2 h-2 rounded-full" style={{ background: DISCIPLINE_DOT[d.accent] }} />
-              {d.name}
+          <div data-tour="calendario-grid" className="grid grid-cols-7 gap-1.5 mb-7">
+            {WEEKDAYS.map((w) => (
+              <div key={w} className="text-center text-10-5 font-bold text-ink-3 pb-1 uppercase">
+                {w}
+              </div>
+            ))}
+            {days.map(({ date, inMonth }) => {
+              const iso = toLocalIso(date);
+              const dayEvents = inMonth ? (eventsByDate.get(iso) ?? []) : [];
+              const isSelected = selectedDay === iso;
+              const isToday = iso === todayIso;
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  disabled={!inMonth}
+                  onClick={() => setSelectedDay(isSelected ? null : iso)}
+                  className={`aspect-square rounded-md border p-1.5 flex flex-col items-start justify-between text-left min-h-[54px] sm:min-h-[68px] [transition:border-color_0.15s_ease,background-color_0.15s_ease] ${
+                    !inMonth
+                      ? 'border-line/50 bg-surface-sunken/40 opacity-35 cursor-default'
+                      : isSelected
+                        ? 'border-accent bg-accent-tint shadow-xs cursor-pointer'
+                        : isToday
+                          ? 'border-accent bg-surface-raised shadow-[0_0_0_1px_var(--color-accent)] cursor-pointer'
+                          : 'border-line bg-surface-raised hover:border-line-strong cursor-pointer'
+                  }`}
+                >
+                  <span
+                    className={`text-11 font-bold tabular-nums ${
+                      isToday ? 'text-accent-dark' : 'text-ink-2'
+                    }`}
+                  >
+                    {date.getDate()}
+                  </span>
+                  <div className="flex gap-1 flex-wrap w-full">
+                    {dayEvents.slice(0, 4).map((ev) => {
+                      const d = disciplineMap.get(ev.disciplineId);
+                      return (
+                        <span
+                          key={ev.id}
+                          title={ev.title}
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ background: d ? DISCIPLINE_DOT[d.accent] : 'var(--color-accent)' }}
+                        />
+                      );
+                    })}
+                    {dayEvents.length > 4 && (
+                      <span className="text-10 font-bold text-ink-3 leading-none">+{dayEvents.length - 4}</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div data-tour="calendario-events">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="font-heading font-bold text-15 text-ink">
+                {selectedDay
+                  ? `Eventos em ${new Date(`${selectedDay}T00:00:00`).toLocaleDateString('pt-BR')}`
+                  : `Eventos em ${monthLabel}`}
+              </h2>
+              {selectedDay && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>
+                  Ver mês todo
+                </Button>
+              )}
             </div>
-          ))}
-      </div>
 
-      <div className="font-heading font-bold text-14-5 mb-3">
-        {selectedDay ? `Eventos em ${new Date(`${selectedDay}T00:00:00`).toLocaleDateString('pt-BR')}` : 'Próximos eventos'}
-      </div>
-      <div className="flex flex-col gap-9px">
-        {displayedEvents.length === 0 && <p className="text-13 text-ink-2">Nada por aqui.</p>}
-        {displayedEvents.map((event) => (
-          <EventChip key={event.id} event={event} discipline={disciplineById(event.disciplineId)} />
-        ))}
-      </div>
+            {events === null ? (
+              <div className="flex flex-col gap-2.5">
+                <RowSkeleton />
+                <RowSkeleton />
+              </div>
+            ) : displayedEvents.length === 0 ? (
+              <Card padding="md" className="flex items-center justify-between flex-wrap gap-3">
+                <div className="flex items-center gap-2.5 text-13 text-ink-2">
+                  <CalendarDays size={18} className="text-ink-3 shrink-0" aria-hidden="true" />
+                  <span>Nenhum evento marcado para esse período.</span>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={openCreateDialog}>
+                  <Plus size={14} aria-hidden="true" /> Marcar primeiro evento
+                </Button>
+              </Card>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {displayedEvents.map((event) => (
+                  <EventChip key={event.id} event={event} discipline={disciplineMap.get(event.disciplineId)} />
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
-      <Dialog
-        open={dialogOpen}
-        title="Adicionar evento"
-        onClose={() => setDialogOpen(false)}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
+      <Dialog open={dialogOpen} title="Marcar evento no calendário" onClose={() => setDialogOpen(false)}>
+        <form onSubmit={handleCreateEvent} className="flex flex-col gap-1">
+          {needsLogin && (
+            <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-2.5 px-3 text-12-5 text-ink-2 mb-3">
+              <Lock size={15} className="shrink-0 mt-0.5 text-accent-dark" aria-hidden="true" />
+              <span>
+                Faça login para marcar ou confirmar eventos —{' '}
+                <Link href="/login" className="underline font-semibold text-accent-dark">
+                  entrar agora
+                </Link>
+                .
+              </span>
+            </div>
+          )}
+
+          <TextField
+            label="Título"
+            placeholder="Ex: AP1 — Estruturas de Dados"
+            value={form.title}
+            maxLength={120}
+            onChange={(e) => {
+              setFormError(null);
+              setForm((f) => ({ ...f, title: e.target.value }));
+            }}
+            required
+          />
+
+          <SelectField
+            label="Disciplina"
+            value={form.disciplineId}
+            onChange={(e) => {
+              setFormError(null);
+              setForm((f) => ({ ...f, disciplineId: e.target.value }));
+            }}
+            required
+          >
+            <option value="" disabled>
+              Selecione a disciplina
+            </option>
+            {trackedDisciplines.length > 0 && (
+              <optgroup label="Suas disciplinas acompanhadas">
+                {trackedDisciplines.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.code})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={trackedDisciplines.length > 0 ? 'Outras disciplinas do campus' : 'Disciplinas do campus'}>
+              {otherDisciplines.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.code})
+                </option>
+              ))}
+            </optgroup>
+          </SelectField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Tipo"
+              value={form.kind}
+              onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value as CalendarEvent['kind'] }))}
+            >
+              <option value="prova">Prova</option>
+              <option value="entrega">Entrega / Trabalho</option>
+              <option value="seminario">Seminário</option>
+            </SelectField>
+
+            <TextField
+              label="Data"
+              type="date"
+              value={form.date}
+              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+              required
+            />
+          </div>
+
+          <p className="text-11-5 text-ink-3 leading-relaxed mb-3">
+            Outros alunos da disciplina podem confirmar a data para dar mais segurança à turma.
+          </p>
+
+          {formError && (
+            <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2 px-3 mb-3">
+              {formError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 mt-1">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                addEvent(form);
-                setDialogOpen(false);
-              }}
-            >
-              Propor evento
+            <Button type="submit" size="sm" disabled={submitting}>
+              {submitting ? 'Salvando...' : 'Salvar evento'}
             </Button>
-          </>
-        }
-      >
-        <TextField
-          label="Título"
-          placeholder="Ex: Prova — Cálculo II"
-          value={form.title}
-          onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-        />
-        <SelectField
-          label="Disciplina"
-          value={form.disciplineId}
-          onChange={(e) => setForm((f) => ({ ...f, disciplineId: e.target.value }))}
-        >
-          {disciplines.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </SelectField>
-        <TextField
-          label="Data"
-          type="date"
-          value={form.date}
-          onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-        />
-        <p className="text-xs text-ink-3">
-          Qualquer aluno pode propor um prazo. Ele fica &quot;não confirmado&quot; até outros alunos confirmarem, para não
-          enganar a turma com uma data errada.
-        </p>
+          </div>
+        </form>
       </Dialog>
     </div>
   );

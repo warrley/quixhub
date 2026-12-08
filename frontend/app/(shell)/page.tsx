@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Calculator,
+  CalendarDays,
   ChevronRight,
   Compass,
   ExternalLink,
@@ -21,13 +22,14 @@ import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { DisciplineCard } from '@/components/DisciplineCard';
 import { EmptyState } from '@/components/EmptyState';
+import { EventChip } from '@/components/EventChip';
 import { Greeting } from '@/components/Greeting';
 import { MaterialCard } from '@/components/MaterialCard';
 import { MonolithSkyline } from '@/components/QuixadaMotif';
 import { MenuTodayCard } from '@/components/menu/MenuTodayCard';
 import { CardSkeleton, RowSkeleton } from '@/components/Skeleton';
 import { Tag } from '@/components/Tag';
-import type { Discipline, Material } from '@/data/types';
+import type { CalendarEvent, Discipline, Material } from '@/data/types';
 import { api, type CurrentUser } from '@/lib/api';
 import { computeIra, isEntryPredicted } from '@/lib/ira';
 import type { CampusStudent } from '@/lib/iraCampus';
@@ -88,6 +90,7 @@ export default function Home() {
   const [snapshot, setSnapshot] = useState<CampusSnapshotResponse | null>(null);
   const [allDisciplines, setAllDisciplines] = useState<Discipline[] | null>(null);
   const [allMaterials, setAllMaterials] = useState<Material[] | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[] | null>(null);
 
   useEffect(() => {
     try {
@@ -117,6 +120,15 @@ export default function Home() {
       .getMaterials()
       .then(setAllMaterials)
       .catch(() => setAllMaterials([]));
+
+    const now = new Date();
+    const toIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 45);
+    api
+      .getCalendarEvents(toIso(now), toIso(end))
+      .then(setCalendarEvents)
+      .catch(() => setCalendarEvents([]));
   }, []);
 
   const hasSimulated = useMemo(() => state.entries.some((e) => isEntryPredicted(e)), [state.entries]);
@@ -200,6 +212,13 @@ export default function Home() {
     () => trackedDisciplines.reduce((sum, d) => sum + d.materialsCount, 0),
     [trackedDisciplines],
   );
+
+  const upcomingEvents = useMemo(() => {
+    if (!calendarEvents) return [];
+    const trackedOnly = trackedIds.size > 0 ? calendarEvents.filter((e) => trackedIds.has(e.disciplineId)) : [];
+    const pool = trackedOnly.length > 0 ? trackedOnly : calendarEvents;
+    return pool.slice(0, 3);
+  }, [calendarEvents, trackedIds]);
 
   const resolvedName = identity.studentName?.trim() || accountUser?.name?.trim() || null;
   const firstName = resolvedName ? resolvedName.split(/\s+/)[0] : null;
@@ -401,6 +420,38 @@ export default function Home() {
               snapshot={snapshot}
               course={claimedCourse}
             />
+          </section>
+
+          <section>
+            <SectionHeader
+              title="Próximas datas"
+              action={
+                <SectionLink href="/calendario">
+                  Ver agenda <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />
+                </SectionLink>
+              }
+            />
+            {calendarEvents === null ? (
+              <div className="flex flex-col gap-2">
+                <RowSkeleton />
+              </div>
+            ) : upcomingEvents.length === 0 ? (
+              <Card padding="md" className="flex items-center justify-between gap-3 flex-wrap">
+                <span className="inline-flex items-center gap-2 text-12-5 text-ink-2">
+                  <CalendarDays size={15} className="text-ink-3 shrink-0" aria-hidden="true" />
+                  Nenhuma prova ou entrega marcada.
+                </span>
+                <ButtonLink href="/calendario" variant="secondary" size="sm">
+                  Marcar
+                </ButtonLink>
+              </Card>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {upcomingEvents.map((ev) => (
+                  <EventChip key={ev.id} event={ev} />
+                ))}
+              </div>
+            )}
           </section>
 
           <section>
