@@ -40,8 +40,23 @@ export interface OfferingStats {
   totalReviews: number;
 }
 
+export type CommentStatus = 'published' | 'pending' | 'rejected';
+
 export interface FeedbackComment {
   comment: string;
+  createdAt: string;
+}
+
+export interface PendingComment {
+  id: string;
+  offeringId: string;
+  disciplineId: string;
+  disciplineName: string;
+  disciplineCode: string;
+  professor: string;
+  semester: string;
+  comment: string;
+  moderationReason: string | null;
   createdAt: string;
 }
 
@@ -52,6 +67,7 @@ export interface MyFeedback {
   attendance: string | null;
   groupWork: string | null;
   comment: string | null;
+  commentStatus?: CommentStatus;
 }
 
 export interface DisciplineProfessorStats {

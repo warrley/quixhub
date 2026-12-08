@@ -17,6 +17,7 @@ export const userRoleEnum = pgEnum('user_role', ['student', 'admin']);
 export const disciplineAccentEnum = pgEnum('discipline_accent', ['accent', 'accent2', 'accent3', 'accent4']);
 export const materialTypeEnum = pgEnum('material_type', ['prova', 'resumo', 'codigo', 'trabalho']);
 export const materialStatusEnum = pgEnum('material_status', ['published', 'pending', 'rejected']);
+export const commentStatusEnum = pgEnum('comment_status', ['published', 'pending', 'rejected']);
 export const calendarKindEnum = pgEnum('calendar_kind', ['prova', 'entrega', 'seminario']);
 
 export const users = pgTable('users', {
@@ -117,6 +118,8 @@ export const feedback = pgTable(
     attendance: text('attendance'),
     groupWork: text('group_work'),
     comment: text('comment'),
+    commentStatus: commentStatusEnum('comment_status').notNull().default('published'),
+    moderationReason: text('moderation_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('feedback_offering_voter_unique').on(t.offeringId, t.voterHash)],

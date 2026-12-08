@@ -1,12 +1,15 @@
 'use client';
 
-import { Lock } from 'lucide-react';
+import { Clock3, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from './Button';
 import { SelectField, TextareaField } from './Field';
 import { TagButton } from './Tag';
+import type { CommentStatus } from '../data/types';
 import { ApiError, api, type SubmitFeedbackInput } from '../lib/api';
+
+const MAX_COMMENT_LENGTH = 500;
 
 const SCALES: { key: 'materialQuality' | 'examDifficulty' | 'workDifficulty'; label: string; low: string; high: string }[] = [
   { key: 'materialQuality', label: 'Qualidade do material', low: 'Péssimo', high: 'Excelente' },
@@ -14,13 +17,20 @@ const SCALES: { key: 'materialQuality' | 'examDifficulty' | 'workDifficulty'; la
   { key: 'workDifficulty', label: 'Nível dos trabalhos', low: 'Leve', high: 'Muito pesado' },
 ];
 
-export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; onSubmitted: () => void }) {
+export function FeedbackForm({
+  offeringId,
+  onSubmitted,
+}: {
+  offeringId: string;
+  onSubmitted: (commentStatus?: CommentStatus | null) => void;
+}) {
   const [values, setValues] = useState<SubmitFeedbackInput>({});
   const [status, setStatus] = useState<'loading' | 'idle' | 'submitting' | 'deleting' | 'error' | 'unauthenticated'>(
     'loading',
   );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [hasExisting, setHasExisting] = useState(false);
+  const [existingCommentStatus, setExistingCommentStatus] = useState<CommentStatus | undefined>(undefined);
 
   // Pre-fill with whatever the user already submitted for this offering,
   // instead of always opening blank — resubmitting is an upsert server-side,
@@ -41,6 +51,7 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
             comment: existing.comment ?? undefined,
           });
           setHasExisting(true);
+          setExistingCommentStatus(existing.comment ? existing.commentStatus : undefined);
         }
         setStatus('idle');
       })
@@ -81,10 +92,17 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
         ...values,
         comment: values.comment !== undefined ? trimmedComment || null : undefined,
       };
-      await api.submitFeedback(offeringId, payload);
-      onSubmitted();
+      const res = await api.submitFeedback(offeringId, payload);
+      onSubmitted(res.commentStatus);
     } catch (err) {
-      setStatus(err instanceof ApiError && err.status === 401 ? 'unauthenticated' : 'error');
+      if (err instanceof ApiError && err.status === 401) {
+        setStatus('unauthenticated');
+      } else if (err instanceof ApiError && (err.status === 422 || err.status === 400)) {
+        setValidationError(err.message);
+        setStatus('idle');
+      } else {
+        setStatus('error');
+      }
     }
   }
 
@@ -93,7 +111,7 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
     setStatus('deleting');
     try {
       await api.deleteMyFeedback(offeringId);
-      onSubmitted();
+      onSubmitted(null);
     } catch {
       setStatus('error');
     }
@@ -117,6 +135,8 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
       </div>
     );
   }
+
+  const commentLen = (values.comment ?? '').length;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-1">
@@ -149,7 +169,10 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
         <SelectField
           label="Cobra presença?"
           value={values.attendance ?? ''}
-          onChange={(e) => setValues((v) => ({ ...v, attendance: e.target.value as SubmitFeedbackInput['attendance'] }))}
+          onChange={(e) => {
+            setValidationError(null);
+            setValues((v) => ({ ...v, attendance: e.target.value as SubmitFeedbackInput['attendance'] }));
+          }}
         >
           <option value="" disabled>
             Selecione
@@ -161,7 +184,10 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
         <SelectField
           label="Tem trabalho em grupo?"
           value={values.groupWork ?? ''}
-          onChange={(e) => setValues((v) => ({ ...v, groupWork: e.target.value as SubmitFeedbackInput['groupWork'] }))}
+          onChange={(e) => {
+            setValidationError(null);
+            setValues((v) => ({ ...v, groupWork: e.target.value as SubmitFeedbackInput['groupWork'] }));
+          }}
         >
           <option value="" disabled>
             Selecione
@@ -173,12 +199,30 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
       </div>
 
       <TextareaField
-        label="Comentário (opcional)"
-        placeholder="Algo mais que os próximos alunos deveriam saber?"
+        label="Dicas para quem vai cursar (opcional)"
+        placeholder="Ex.: como são as provas, listas, projetos ou dicas de estudo..."
         rows={3}
+        maxLength={MAX_COMMENT_LENGTH}
         value={values.comment ?? ''}
-        onChange={(e) => setValues((v) => ({ ...v, comment: e.target.value }))}
+        hint={`Foque na dinâmica da disciplina — ataques pessoais são bloqueados automaticamente. (${commentLen}/${MAX_COMMENT_LENGTH})`}
+        onChange={(e) => {
+          setValidationError(null);
+          setValues((v) => ({ ...v, comment: e.target.value }));
+        }}
       />
+
+      {existingCommentStatus === 'pending' && (
+        <div className="flex items-center gap-1.5 text-12 text-accent-2-ink bg-warn-tint rounded-md py-2 px-3 mb-3">
+          <Clock3 size={14} className="shrink-0" aria-hidden />
+          <span>Seu comentário anterior está em revisão pela moderação.</span>
+        </div>
+      )}
+
+      {existingCommentStatus === 'rejected' && (
+        <p className="text-12 text-ink-2 bg-surface-sunken rounded-md py-2 px-3 mb-3">
+          Seu comentário anterior não foi aprovado pela moderação. Você pode reescrevê-lo acima focando na disciplina.
+        </p>
+      )}
 
       {validationError && (
         <p role="alert" className="text-13 text-danger mb-3">
@@ -188,7 +232,7 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
       {status === 'error' && <p className="text-13 text-danger mb-3">Não foi possível completar a ação. Tente novamente.</p>}
 
       <Button type="submit" block disabled={status === 'submitting' || status === 'deleting'}>
-        {status === 'submitting' ? 'Enviando...' : hasExisting ? 'Atualizar opinião' : 'Enviar opinião'}
+        {status === 'submitting' ? 'Analisando e enviando...' : hasExisting ? 'Atualizar opinião' : 'Enviar opinião'}
       </Button>
 
       {hasExisting && (

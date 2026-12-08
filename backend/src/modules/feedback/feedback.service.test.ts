@@ -5,6 +5,8 @@ import {
   getComments,
   getDisciplineStats,
   getOfferingStats,
+  listPendingComments,
+  setCommentStatus,
   submitFeedback,
 } from './feedback.service.js';
 
@@ -91,17 +93,60 @@ describe('getOfferingStats', () => {
   });
 });
 
-describe('getComments', () => {
-  it('only returns feedback rows that have a comment, newest first', async () => {
+describe('getComments & comment moderation', () => {
+  it('only returns feedback rows that have a published comment, newest first', async () => {
     const discipline = await makeDiscipline();
     const offering = await makeOffering({ disciplineId: discipline.id });
     await makeFeedback({ offeringId: offering.id, comment: null });
     await makeFeedback({ offeringId: offering.id, comment: 'segunda opinião' });
+    await submitFeedback('user-pending', offering.id, {
+      materialQuality: 4,
+      comment: 'aguardando revisão',
+      commentStatus: 'pending',
+      moderationReason: 'Caso ambíguo',
+    });
 
     const comments = await getComments(offering.id);
-
     expect(comments).toHaveLength(1);
     expect(comments[0].comment).toBe('segunda opinião');
+
+    const pending = await listPendingComments();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].comment).toBe('aguardando revisão');
+    expect(pending[0].moderationReason).toBe('Caso ambíguo');
+    expect(pending[0]).not.toHaveProperty('voterHash');
+  });
+
+  it('publishes pending comments on approve and hides them on reject while preserving numeric stats', async () => {
+    const discipline = await makeDiscipline();
+    const offering = await makeOffering({ disciplineId: discipline.id });
+    const rowA = await submitFeedback('user-a', offering.id, {
+      materialQuality: 5,
+      comment: 'dica aprovada',
+      commentStatus: 'pending',
+      moderationReason: 'Revisão manual',
+    });
+    const rowB = await submitFeedback('user-b', offering.id, {
+      materialQuality: 3,
+      comment: 'texto rejeitado',
+      commentStatus: 'pending',
+      moderationReason: 'Possível ataque pessoal',
+    });
+
+    await setCommentStatus(rowA.id, 'published');
+    await setCommentStatus(rowB.id, 'rejected');
+
+    const comments = await getComments(offering.id);
+    expect(comments).toHaveLength(1);
+    expect(comments[0].comment).toBe('dica aprovada');
+
+    const pending = await listPendingComments();
+    expect(pending).toHaveLength(0);
+
+    // Structured metrics remain counted for both reviews
+    const stats = await getOfferingStats(offering.id);
+    expect(stats.totalReviews).toBe(2);
+    expect(stats.materialQuality).toBe(4);
   });
 });
 

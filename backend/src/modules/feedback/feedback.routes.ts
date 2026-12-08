@@ -1,10 +1,13 @@
 import { Router } from 'express';
-import { requireAuth } from '../auth/auth.middleware.js';
+import { requireAdmin, requireAuth } from '../auth/auth.middleware.js';
 import * as feedbackController from './feedback.controller.js';
 
 export const feedbackRouter = Router();
 
 feedbackRouter.post('/', requireAuth, feedbackController.submit);
+feedbackRouter.get('/pending', requireAuth, requireAdmin, feedbackController.pendingComments);
+feedbackRouter.post('/:id/approve', requireAuth, requireAdmin, feedbackController.approveComment);
+feedbackRouter.post('/:id/reject', requireAuth, requireAdmin, feedbackController.rejectComment);
 feedbackRouter.get('/offering/:offeringId/stats', feedbackController.offeringStats);
 feedbackRouter.get('/offering/:offeringId/comments', feedbackController.offeringComments);
 feedbackRouter.get('/discipline/:disciplineId', feedbackController.disciplineStats);

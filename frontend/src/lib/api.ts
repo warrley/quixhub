@@ -1,4 +1,5 @@
 import type {
+  CommentStatus,
   DayMenu,
   Discipline,
   DisciplineProfessorStats,
@@ -10,6 +11,7 @@ import type {
   OfferingSearchResult,
   OfferingStats,
   OfferingWithDiscipline,
+  PendingComment,
   WeekMenu,
 } from '@/data/types';
 
@@ -157,7 +159,16 @@ export const api = {
     ),
 
   submitFeedback: (offeringId: string, data: SubmitFeedbackInput) =>
-    request<{ ok: true }>('/feedback', { method: 'POST', body: JSON.stringify({ offeringId, ...data }) }),
+    request<{ ok: true; commentStatus: CommentStatus | null }>('/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ offeringId, ...data }),
+    }),
+  getPendingComments: () =>
+    request<{ comments: PendingComment[] }>('/feedback/pending').then((r) => r.comments),
+  approveComment: (id: string) =>
+    request<{ ok: true }>(`/feedback/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  rejectComment: (id: string) =>
+    request<{ ok: true }>(`/feedback/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
   getOfferingStats: (offeringId: string) =>
     request<{ stats: OfferingStats }>(`/feedback/offering/${offeringId}/stats`).then((r) => r.stats),
   getOfferingComments: (offeringId: string) =>

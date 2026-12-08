@@ -9,6 +9,7 @@ import { Dialog } from '@/components/Dialog';
 import { FeedbackForm } from '@/components/FeedbackForm';
 import { StatBar } from '@/components/StatBar';
 import { Tag } from '@/components/Tag';
+import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { Skeleton } from '@/components/Skeleton';
 import type { FeedbackComment, Offering, OfferingStats, OfferingWithDiscipline } from '@/data/types';
@@ -27,6 +28,7 @@ const GROUP_WORK_LABEL: Record<string, string> = {
 
 export default function OfferingDetail() {
   const params = useParams<{ id: string }>();
+  const { show } = useToast();
   const [offering, setOffering] = useState<OfferingWithDiscipline | null | undefined>(undefined);
   const [stats, setStats] = useState<OfferingStats | null>(null);
   const [comments, setComments] = useState<FeedbackComment[]>([]);
@@ -149,8 +151,13 @@ export default function OfferingDetail() {
       <Dialog open={dialogOpen} title="Dar minha opinião" onClose={() => setDialogOpen(false)}>
         <FeedbackForm
           offeringId={offering.id}
-          onSubmitted={() => {
+          onSubmitted={(commentStatus) => {
             setDialogOpen(false);
+            if (commentStatus === 'pending') {
+              show('Opinião salva! Seu comentário entrou em revisão antes de ficar público.');
+            } else {
+              show('Opinião salva com sucesso!');
+            }
             load();
           }}
         />
