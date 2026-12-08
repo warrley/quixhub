@@ -7,9 +7,22 @@ export type GeminiPart =
 
 export class GeminiUnavailableError extends Error {}
 
-const DEFAULT_MODEL = 'gemini-3.6-flash';
-const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_MODEL = 'gemini-3-flash-preview';
+const FALLBACK_MODELS = [
+  'gemini-3-flash-preview',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-flash-lite-latest',
+  'gemini-3.5-flash-lite',
+];
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+// Skip models that recently returned 429 quota-exhausted without wasting a round-trip.
+const modelCooldownUntil = new Map<string, number>();
+
+export function resetGeminiCooldownsForTests(): void {
+  modelCooldownUntil.clear();
+}
 
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -17,8 +30,10 @@ export function isGeminiConfigured(): boolean {
 
 function resolveModelChain(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  const models = [configured, ...FALLBACK_MODELS];
-  return [...new Set(models)];
+  const models = [...new Set([configured, ...FALLBACK_MODELS])];
+  const now = Date.now();
+  const ready = models.filter((m) => (modelCooldownUntil.get(m) ?? 0) <= now);
+  return ready.length > 0 ? ready : models;
 }
 
 async function requestModel(options: {
@@ -97,6 +112,11 @@ export async function callGeminiJson(options: {
 
       if (!res.ok) {
         lastError = `${model} responded with ${res.status}`;
+        if (res.status === 429) {
+          const errBody = await res.text().catch(() => '');
+          const isDaily = /PerDay|per day/i.test(errBody);
+          modelCooldownUntil.set(model, Date.now() + (isDaily ? 30 * 60_000 : 60_000));
+        }
         // Retryable / model-specific errors fall through to the next model in the chain.
         if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
           continue;

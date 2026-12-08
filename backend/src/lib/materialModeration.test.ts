@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetGeminiCooldownsForTests } from './gemini.js';
 import { moderateMaterial, type MaterialModerationInput } from './materialModeration.js';
 
 const ORIGINAL_KEY = process.env.GEMINI_API_KEY;
@@ -29,6 +30,7 @@ function geminiOk(payload: unknown) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resetGeminiCooldownsForTests();
   if (ORIGINAL_KEY === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = ORIGINAL_KEY;
 });

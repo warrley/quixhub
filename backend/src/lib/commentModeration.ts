@@ -85,7 +85,7 @@ export async function moderateComment(comment: string): Promise<ModerationResult
       systemInstruction: SYSTEM_INSTRUCTION,
       parts: [{ text: `Analise o comentário abaixo:\n\n<comentario>\n${comment}\n</comentario>` }],
       responseSchema: RESPONSE_SCHEMA,
-      timeoutMs: 8_000,
+      timeoutMs: 15_000,
     });
     const parsed = moderationSchema.safeParse(raw);
     if (!parsed.success) {
