@@ -1,10 +1,11 @@
 'use client';
 
-import { ArrowLeft, Code2, Download, FileText, Lock, ThumbsUp, UserRound } from 'lucide-react';
+import { ArrowLeft, Download, Lock, ThumbsUp, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { redirect, useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
+import { MaterialPreview } from '@/components/MaterialPreview';
 import { Skeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 import type { Material } from '@/data/types';
@@ -15,13 +16,6 @@ const TYPE_LABEL: Record<string, string> = {
   resumo: 'Resumo',
   codigo: 'Código',
   trabalho: 'Trabalho',
-};
-
-const TYPE_GRADIENT: Record<string, string> = {
-  prova: 'var(--gradient-cta)',
-  resumo: 'var(--gradient-warm)',
-  codigo: 'linear-gradient(135deg, var(--color-accent-3), var(--color-accent))',
-  trabalho: 'linear-gradient(135deg, var(--color-accent-4), var(--color-accent-2))',
 };
 
 export default function MaterialDetail() {
@@ -72,7 +66,6 @@ export default function MaterialDetail() {
     );
   }
 
-  const Icon = material.type === 'codigo' ? Code2 : FileText;
   const disciplineLabel = material.disciplineName ?? material.disciplineId;
   const addedLabel = new Date(`${material.addedAt}T00:00:00`).toLocaleDateString('pt-BR');
 
@@ -120,14 +113,13 @@ export default function MaterialDetail() {
         <ArrowLeft size={13} /> Materiais
       </Link>
 
-      <div className="grid grid-cols-1 gap-8 min-[800px]:grid-cols-[1.3fr_1fr]">
-        <div
-          className="aspect-[4/5] max-h-[460px] rounded-lg flex items-center justify-center text-white/90 shadow-lg relative overflow-hidden"
-          style={{ background: TYPE_GRADIENT[material.type] }}
-        >
-          <div className="absolute inset-0 [background-image:repeating-linear-gradient(135deg,rgba(255,255,255,0.08)_0_2px,transparent_2px_24px)]" />
-          <Icon size={72} strokeWidth={1.25} style={{ position: 'relative' }} />
-        </div>
+      <div className="grid grid-cols-1 gap-8 min-[800px]:grid-cols-[1.5fr_1fr]">
+        <MaterialPreview
+          materialId={material.id}
+          title={material.title}
+          type={material.type}
+          fileKind={material.fileKind}
+        />
 
         <div>
           <div className="font-heading font-bold text-11 mb-1.5" style={{ color: 'var(--color-accent-2-ink)' }}>

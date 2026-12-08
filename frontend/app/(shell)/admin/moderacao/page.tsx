@@ -1,11 +1,13 @@
 'use client';
 
-import { Check, Download, Lock, MessageSquare, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { Check, Download, Eye, Lock, MessageSquare, ShieldAlert, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button, ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Dialog } from '@/components/Dialog';
 import { EmptyState } from '@/components/EmptyState';
+import { MaterialPreview, isPreviewableKind } from '@/components/MaterialPreview';
 import { RowSkeleton } from '@/components/Skeleton';
 import { TagButton } from '@/components/Tag';
 import { useToast } from '@/components/Toast';
@@ -24,6 +26,7 @@ export default function ModerationQueue() {
   const [state, setState] = useState<QueueState>({ kind: 'loading' });
   const [tab, setTab] = useState<'materials' | 'comments'>('materials');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -186,6 +189,17 @@ export default function ModerationQueue() {
                           )}
                         </div>
                         <div className="flex gap-2 shrink-0 flex-wrap">
+                          {isPreviewableKind(m.fileKind) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setPreviewMaterial(m)}
+                            >
+                              <Eye size={15} /> Pré-visualizar
+                            </Button>
+                          )}
                           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => handleDownload(m)}>
                             <Download size={15} /> Baixar
                           </Button>
@@ -273,6 +287,56 @@ export default function ModerationQueue() {
             ))}
         </>
       )}
+      <Dialog
+        open={previewMaterial !== null}
+        size="lg"
+        title={previewMaterial?.title ?? ''}
+        onClose={() => setPreviewMaterial(null)}
+        actions={
+          previewMaterial && (
+            <>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setPreviewMaterial(null)}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busyId === previewMaterial.id}
+                onClick={async () => {
+                  const target = previewMaterial;
+                  await handleMaterialAction(target, 'reject');
+                  setPreviewMaterial(null);
+                }}
+              >
+                <X size={15} /> Rejeitar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busyId === previewMaterial.id}
+                onClick={async () => {
+                  const target = previewMaterial;
+                  await handleMaterialAction(target, 'approve');
+                  setPreviewMaterial(null);
+                }}
+              >
+                <Check size={15} /> Aprovar
+              </Button>
+            </>
+          )
+        }
+      >
+        {previewMaterial && (
+          <MaterialPreview
+            materialId={previewMaterial.id}
+            title={previewMaterial.title}
+            type={previewMaterial.type}
+            fileKind={previewMaterial.fileKind}
+            compact
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

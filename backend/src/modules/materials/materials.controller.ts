@@ -131,6 +131,66 @@ export const create: RequestHandler = async (req, res) => {
   res.status(201).json({ material });
 };
 
+const PREVIEW_MIME_BY_EXT: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+  '.py': 'text/plain; charset=utf-8',
+  '.c': 'text/plain; charset=utf-8',
+  '.cpp': 'text/plain; charset=utf-8',
+  '.h': 'text/plain; charset=utf-8',
+  '.hpp': 'text/plain; charset=utf-8',
+  '.java': 'text/plain; charset=utf-8',
+  '.js': 'text/plain; charset=utf-8',
+  '.jsx': 'text/plain; charset=utf-8',
+  '.ts': 'text/plain; charset=utf-8',
+  '.tsx': 'text/plain; charset=utf-8',
+  '.sql': 'text/plain; charset=utf-8',
+  '.json': 'text/plain; charset=utf-8',
+  '.csv': 'text/plain; charset=utf-8',
+  '.html': 'text/plain; charset=utf-8',
+  '.css': 'text/plain; charset=utf-8',
+};
+
+export const previewMaterial: RequestHandler = async (req, res) => {
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await getMaterialById(safeId.data);
+  if (!material) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const isOwnerOrAdmin = material.uploaderId === req.user!.id || req.user!.role === 'admin';
+  if (material.status !== 'published' && !isOwnerOrAdmin) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const ext = path.extname(material.storageKey).toLowerCase();
+  const mime = PREVIEW_MIME_BY_EXT[ext];
+  if (!mime) {
+    res.status(415).json({ error: 'Preview not supported for this file type' });
+    return;
+  }
+  const filePath = resolveStoragePath(material.storageKey);
+  try {
+    await access(filePath);
+  } catch {
+    res.status(404).json({ error: 'Material file not found' });
+    return;
+  }
+  res.setHeader('Content-Type', mime);
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.sendFile(filePath);
+};
+
 export const downloadMaterial: RequestHandler = async (req, res) => {
   const safeId = uuidSchema.safeParse(req.params.id);
   if (!safeId.success) {

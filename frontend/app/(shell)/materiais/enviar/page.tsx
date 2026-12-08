@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '@/components/Button';
 import { SelectField, TextareaField, TextField } from '@/components/Field';
+import { LocalFilePreview } from '@/components/MaterialPreview';
 import { ModerationBadge } from '@/components/ModerationBadge';
 import { Skeleton } from '@/components/Skeleton';
 import { UploadDropzone } from '@/components/UploadDropzone';
@@ -273,6 +274,8 @@ function UploadContent() {
             hint="PDF, ZIP, imagens ou código · até 25MB"
           />
         </div>
+
+        {file && <LocalFilePreview file={file} />}
 
         <TextareaField
           label="Nota (opcional)"

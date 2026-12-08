@@ -11,6 +11,7 @@ materialsRouter.get('/', attachUserIfPresent, materialsController.listMaterials)
 materialsRouter.get('/pending', requireAuth, requireAdmin, materialsController.pending);
 materialsRouter.get('/:id', attachUserIfPresent, materialsController.getMaterial);
 materialsRouter.post('/', requireAuth, upload.single('file'), materialsController.create);
+materialsRouter.get('/:id/preview', requireAuth, materialsController.previewMaterial);
 materialsRouter.get('/:id/download', requireAuth, materialsController.downloadMaterial);
 materialsRouter.post('/:id/helpful', requireAuth, materialsController.helpful);
 materialsRouter.post('/:id/approve', requireAuth, requireAdmin, materialsController.approve);
