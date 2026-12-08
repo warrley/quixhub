@@ -182,7 +182,8 @@ export async function moderateMaterial(input: MaterialModerationInput): Promise<
       systemInstruction: SYSTEM_INSTRUCTION,
       parts: [{ text: `Analise este envio de material:\n\n${metadataBlock}` }, inspected.part],
       responseSchema: RESPONSE_SCHEMA,
-      timeoutMs: 25_000,
+      timeoutMs: 10_000,
+      totalTimeoutMs: 25_000,
     });
     const parsed = moderationSchema.safeParse(raw);
     if (!parsed.success) {

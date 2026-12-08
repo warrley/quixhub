@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Clock3, Lock, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock3, Lock, ShieldCheck, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
@@ -81,6 +81,35 @@ function UploadContent() {
     if (initialDisciplineId) setDisciplineId(initialDisciplineId);
   }, [initialDisciplineId]);
 
+  useEffect(() => {
+    if (!submittedMaterial || submittedMaterial.status !== 'pending' || submittedMaterial.moderationReason) {
+      return;
+    }
+    let cancelled = false;
+    let attempts = 0;
+    const interval = setInterval(() => {
+      attempts += 1;
+      if (attempts > 15) {
+        clearInterval(interval);
+        return;
+      }
+      api
+        .getMaterial(submittedMaterial.id)
+        .then((latest) => {
+          if (cancelled) return;
+          if (latest.status !== 'pending' || latest.moderationReason) {
+            setSubmittedMaterial(latest);
+            clearInterval(interval);
+          }
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [submittedMaterial]);
+
   const disciplineList = useMemo(() => disciplines ?? [], [disciplines]);
 
   function handleSelectFile(nextFile: File) {
@@ -145,21 +174,41 @@ function UploadContent() {
 
   if (submittedMaterial) {
     const published = submittedMaterial.status === 'published';
+    const rejected = submittedMaterial.status === 'rejected';
+    const analyzing = submittedMaterial.status === 'pending' && !submittedMaterial.moderationReason;
+
     return (
-      <div className="max-w-[440px] flex flex-col items-center text-center py-10 gap-3">
+      <div className="max-w-[460px] flex flex-col items-center text-center py-10 gap-3">
         <div
           className={`w-16 h-16 rounded-xl flex items-center justify-center mb-2 ${
-            published ? 'bg-good-tint text-good' : 'bg-gradient-warm text-accent-2-ink shadow-glow-warm'
+            published
+              ? 'bg-good-tint text-good'
+              : rejected
+                ? 'bg-danger-tint text-danger'
+                : 'bg-gradient-warm text-accent-2-ink shadow-glow-warm'
           }`}
         >
-          {published ? <CheckCircle2 size={28} /> : <Clock3 size={26} />}
+          {published ? <CheckCircle2 size={28} /> : rejected ? <XCircle size={28} /> : <Clock3 size={26} />}
         </div>
         <div className="font-heading font-bold text-lg">
-          {published ? 'Material publicado!' : 'Material enviado para revisão!'}
+          {published
+            ? 'Material publicado!'
+            : rejected
+              ? 'Material não aprovado'
+              : analyzing
+                ? 'Material enviado! Analisando em segundo plano...'
+                : 'Material enviado para revisão!'}
         </div>
         <p className="text-13-5 text-ink-2 leading-[1.55]">
           {published ? (
             <>Seu material foi validado automaticamente e já está disponível para toda a turma.</>
+          ) : rejected ? (
+            <>A análise automática identificou um problema com este envio e ele não foi publicado.</>
+          ) : analyzing ? (
+            <>
+              Você já pode sair desta página — nossa IA está analisando o arquivo e você pode acompanhar o resultado em{' '}
+              <strong>Meus envios</strong>.
+            </>
           ) : (
             <>
               Seu material entrou na fila de moderação e fica <strong>oculto para os outros alunos</strong> até ser
@@ -168,14 +217,21 @@ function UploadContent() {
           )}
         </p>
         {!published && submittedMaterial.moderationReason && (
-          <p className="text-12 text-accent-2-ink bg-warn-tint rounded-md py-2 px-3 leading-[1.45]">
+          <p
+            className={`text-12 rounded-md py-2 px-3 leading-[1.45] ${
+              rejected ? 'bg-danger-tint text-danger' : 'bg-warn-tint text-accent-2-ink'
+            }`}
+          >
             {submittedMaterial.moderationReason}
           </p>
         )}
-        {!published && <ModerationBadge />}
+        {!published && !rejected && <ModerationBadge />}
         <div className="flex gap-2 mt-4 flex-wrap justify-center">
-          <ButtonLink href={published ? `/materiais/${submittedMaterial.id}` : '/materiais'} variant="secondary">
-            {published ? 'Ver material publicado' : 'Voltar para materiais'}
+          <ButtonLink
+            href={published ? `/materiais/${submittedMaterial.id}` : '/materiais?tab=meus'}
+            variant="secondary"
+          >
+            {published ? 'Ver material publicado' : 'Acompanhar em Meus envios'}
           </ButtonLink>
           <Button
             type="button"

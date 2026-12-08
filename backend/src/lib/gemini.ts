@@ -15,9 +15,10 @@ const FALLBACK_MODELS = [
   'gemini-flash-lite-latest',
   'gemini-3.5-flash-lite',
 ];
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TOTAL_TIMEOUT_MS = 25_000;
 
-// Skip models that recently returned 429 quota-exhausted without wasting a round-trip.
+// Skip models that recently returned 429 quota-exhausted, 404, or timed out without wasting a round-trip.
 const modelCooldownUntil = new Map<string, number>();
 
 export function resetGeminiCooldownsForTests(): void {
@@ -75,17 +76,26 @@ export async function callGeminiJson(options: {
   parts: GeminiPart[];
   responseSchema: Record<string, unknown>;
   timeoutMs?: number;
+  totalTimeoutMs?: number;
 }): Promise<unknown> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new GeminiUnavailableError('GEMINI_API_KEY is not set');
   }
 
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const perAttemptTimeout = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const totalBudget = options.totalTimeoutMs ?? Math.max(perAttemptTimeout, DEFAULT_TOTAL_TIMEOUT_MS);
+  const deadline = Date.now() + totalBudget;
   const models = resolveModelChain();
   let lastError: string = 'no response';
 
   for (const model of models) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 500) {
+      break;
+    }
+    const attemptTimeout = Math.min(perAttemptTimeout, remaining);
+
     try {
       let res = await requestModel({
         apiKey,
@@ -93,21 +103,24 @@ export async function callGeminiJson(options: {
         systemInstruction: options.systemInstruction,
         parts: options.parts,
         responseSchema: options.responseSchema,
-        timeoutMs,
+        timeoutMs: attemptTimeout,
         withMinimalThinking: true,
       });
 
       // Some custom or older model aliases reject thinkingConfig — retry once without it.
       if (res.status === 400) {
-        res = await requestModel({
-          apiKey,
-          model,
-          systemInstruction: options.systemInstruction,
-          parts: options.parts,
-          responseSchema: options.responseSchema,
-          timeoutMs,
-          withMinimalThinking: false,
-        });
+        const retryRemaining = deadline - Date.now();
+        if (retryRemaining > 500) {
+          res = await requestModel({
+            apiKey,
+            model,
+            systemInstruction: options.systemInstruction,
+            parts: options.parts,
+            responseSchema: options.responseSchema,
+            timeoutMs: Math.min(perAttemptTimeout, retryRemaining),
+            withMinimalThinking: false,
+          });
+        }
       }
 
       if (!res.ok) {
@@ -116,6 +129,10 @@ export async function callGeminiJson(options: {
           const errBody = await res.text().catch(() => '');
           const isDaily = /PerDay|per day/i.test(errBody);
           modelCooldownUntil.set(model, Date.now() + (isDaily ? 30 * 60_000 : 60_000));
+        } else if (res.status === 404) {
+          modelCooldownUntil.set(model, Date.now() + 30 * 60_000);
+        } else if ([500, 502, 503, 504].includes(res.status)) {
+          modelCooldownUntil.set(model, Date.now() + 2 * 60_000);
         }
         // Retryable / model-specific errors fall through to the next model in the chain.
         if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
@@ -143,6 +160,7 @@ export async function callGeminiJson(options: {
       if (err instanceof GeminiUnavailableError) {
         throw err;
       }
+      modelCooldownUntil.set(model, Date.now() + 2 * 60_000);
       lastError = `${model}: ${err instanceof Error ? err.message : String(err)}`;
     }
   }

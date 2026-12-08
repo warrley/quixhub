@@ -10,6 +10,7 @@ import {
   createMaterial,
   getMaterialById,
   getMaterialDetail,
+  listByUploader,
   listPending,
   listPublished,
   markHelpful,
@@ -68,6 +69,37 @@ export const pending: RequestHandler = async (_req, res) => {
   res.json({ materials: await listPending() });
 };
 
+export const mine: RequestHandler = async (req, res) => {
+  res.json({ materials: await listByUploader(req.user!.id) });
+};
+
+async function runBackgroundModeration(params: {
+  materialId: string;
+  storageKey: string;
+  moderationInput: Parameters<typeof moderateMaterial>[0];
+}) {
+  try {
+    const moderation = await moderateMaterial(params.moderationInput);
+    if (moderation.decision === 'approve') {
+      await setMaterialStatus(params.materialId, 'published');
+      return;
+    }
+    if (moderation.decision === 'reject') {
+      await setMaterialStatus(params.materialId, 'rejected', moderation.reason);
+      await deleteStoredFile(params.storageKey).catch((err) => {
+        console.warn('[materials] failed to delete rejected file:', err instanceof Error ? err.message : err);
+      });
+      return;
+    }
+    await setMaterialStatus(params.materialId, 'pending', moderation.reason);
+  } catch (err) {
+    console.warn(
+      '[materials] background moderation failed:',
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
 export const create: RequestHandler = async (req, res) => {
   if (!req.file) {
     res.status(400).json({ error: 'file is required' });
@@ -93,41 +125,35 @@ export const create: RequestHandler = async (req, res) => {
     buffer: req.file.buffer,
   });
 
-  const moderation = await moderateMaterial({
-    disciplineName: discipline.name,
-    disciplineCode: discipline.code,
-    disciplineDescription: discipline.description,
-    type: input.type,
-    title: input.title,
-    note: input.note,
-    fileName: prepared.fileName,
-    mimeType: prepared.mimeType,
-    buffer: prepared.buffer,
-  });
-
-  if (moderation.decision === 'reject') {
-    res.status(422).json({
-      error: moderation.reason,
-      code: 'MATERIAL_REJECTED',
-    });
-    return;
-  }
-
   const storageKey = buildObjectKey(input.disciplineId, prepared.fileName);
   await ensureUploadDir(storageKey);
   await writeFile(resolveStoragePath(storageKey), prepared.buffer);
-
-  const status = moderation.decision === 'approve' ? 'published' : 'pending';
-  const moderationReason = moderation.decision === 'approve' ? null : moderation.reason;
 
   const material = await createMaterial({
     ...input,
     fileKind: prepared.fileKind ?? input.fileKind,
     storageKey,
     uploaderId: req.user!.id,
-    status,
-    moderationReason,
+    status: 'pending',
+    moderationReason: null,
   });
+
+  void runBackgroundModeration({
+    materialId: material.id,
+    storageKey,
+    moderationInput: {
+      disciplineName: discipline.name,
+      disciplineCode: discipline.code,
+      disciplineDescription: discipline.description,
+      type: input.type,
+      title: input.title,
+      note: input.note,
+      fileName: prepared.fileName,
+      mimeType: prepared.mimeType,
+      buffer: prepared.buffer,
+    },
+  });
+
   res.status(201).json({ material });
 };
 

@@ -8,6 +8,7 @@ export const materialsRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 
 materialsRouter.get('/', attachUserIfPresent, materialsController.listMaterials);
+materialsRouter.get('/mine', requireAuth, materialsController.mine);
 materialsRouter.get('/pending', requireAuth, requireAdmin, materialsController.pending);
 materialsRouter.get('/:id', attachUserIfPresent, materialsController.getMaterial);
 materialsRouter.post('/', requireAuth, upload.single('file'), materialsController.create);

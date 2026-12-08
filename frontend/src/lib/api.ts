@@ -110,6 +110,7 @@ export const api = {
     request<{ materials: Material[] }>(`/materials?disciplineId=${encodeURIComponent(disciplineId)}`).then(
       (r) => r.materials,
     ),
+  getMyMaterials: () => request<{ materials: Material[] }>('/materials/mine').then((r) => r.materials),
   getMaterial: (id: string) =>
     request<{ material: Material }>(`/materials/${encodeURIComponent(id)}`).then((r) => r.material),
   uploadMaterial: (formData: FormData) =>

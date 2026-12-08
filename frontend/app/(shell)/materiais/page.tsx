@@ -1,19 +1,34 @@
 'use client';
 
-import { ArrowUpDown, FolderOpen, Plus, Search, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, Clock3, FolderOpen, Lock, Plus, Search, X, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { ButtonLink } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { MaterialCard } from '@/components/MaterialCard';
 import { PageHero } from '@/components/PageHero';
 import { RowSkeleton } from '@/components/Skeleton';
 import { Tag, TagButton } from '@/components/Tag';
 import type { Material, MaterialType } from '@/data/types';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 
 type SortMode = 'helpful' | 'recent';
+
+type MyMaterialsState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'unauthenticated' }
+  | { kind: 'error' }
+  | { kind: 'ready'; items: Material[] };
+
+const TYPE_LABEL: Record<MaterialType, string> = {
+  prova: 'Prova anterior',
+  resumo: 'Resumo',
+  codigo: 'Código',
+  trabalho: 'Trabalho',
+};
 
 const TYPE_FILTERS: { value: MaterialType | 'todos'; label: string }[] = [
   { value: 'todos', label: 'Todos' },
@@ -44,15 +59,66 @@ export default function Materials() {
 function MaterialsContent() {
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
+  const initialTab = searchParams.get('tab') === 'meus' ? 'mine' : 'explore';
   const searchId = useId();
+  const [tab, setTab] = useState<'explore' | 'mine'>(initialTab);
   const [type, setType] = useState<MaterialType | 'todos'>('todos');
   const [sortBy, setSortBy] = useState<SortMode>('helpful');
   const [query, setQuery] = useState(urlQuery);
   const [items, setItems] = useState<Material[] | null>(null);
+  const [myState, setMyState] = useState<MyMaterialsState>({ kind: 'idle' });
 
   useEffect(() => {
     setQuery(urlQuery);
   }, [urlQuery]);
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'meus') {
+      setTab('mine');
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (tab !== 'mine') return;
+    let cancelled = false;
+    setMyState({ kind: 'loading' });
+    api
+      .getMyMaterials()
+      .then((mine) => {
+        if (!cancelled) setMyState({ kind: 'ready', items: mine });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setMyState({ kind: 'unauthenticated' });
+        } else {
+          setMyState({ kind: 'error' });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  const hasAnalyzingItem =
+    myState.kind === 'ready' && myState.items.some((m) => m.status === 'pending' && !m.moderationReason);
+
+  useEffect(() => {
+    if (tab !== 'mine' || !hasAnalyzingItem) return;
+    let cancelled = false;
+    const interval = setInterval(() => {
+      api
+        .getMyMaterials()
+        .then((mine) => {
+          if (!cancelled) setMyState({ kind: 'ready', items: mine });
+        })
+        .catch(() => {});
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [tab, hasAnalyzingItem]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +176,20 @@ function MaterialsContent() {
         }
       />
 
-      <search className="mb-5" data-tour="materiais-filters">
+      <div className="flex gap-2 mb-5 flex-wrap">
+        <TagButton tone={tab === 'explore' ? 'selected' : 'outline'} onClick={() => setTab('explore')}>
+          Explorar materiais
+        </TagButton>
+        <TagButton tone={tab === 'mine' ? 'selected' : 'outline'} onClick={() => setTab('mine')}>
+          Meus envios
+        </TagButton>
+      </div>
+
+      {tab === 'mine' ? (
+        <MyMaterialsPanel state={myState} />
+      ) : (
+        <>
+          <search className="mb-5" data-tour="materiais-filters">
         <div className="flex items-center gap-2.5 border border-line bg-surface rounded-md py-11px px-15px text-ink-3 mb-3 focus-within:border-accent">
           <Search size={16} aria-hidden="true" />
           <label htmlFor={searchId} className="sr-only">
@@ -204,6 +283,110 @@ function MaterialsContent() {
           })}
         </div>
       )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MyMaterialsPanel({ state }: { state: MyMaterialsState }) {
+  if (state.kind === 'idle' || state.kind === 'loading') {
+    return (
+      <div className="flex flex-col gap-2.5">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <RowSkeleton key={i} />
+        ))}
+      </div>
+    );
+  }
+
+  if (state.kind === 'unauthenticated') {
+    return (
+      <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 max-w-[520px]">
+        <Lock size={15} className="shrink-0 mt-0.5 text-accent-dark" aria-hidden="true" />
+        <span>
+          Faça login para acompanhar os materiais que você enviou e o status da moderação —{' '}
+          <Link href="/login" className="underline font-semibold text-accent-dark">
+            clique aqui pra entrar
+          </Link>
+          .
+        </span>
+      </div>
+    );
+  }
+
+  if (state.kind === 'error') {
+    return <p className="text-13 text-danger">Não foi possível carregar seus materiais enviados.</p>;
+  }
+
+  if (state.items.length === 0) {
+    return (
+      <EmptyState
+        icon={<FolderOpen size={26} />}
+        title="Você ainda não enviou materiais"
+        description="Envie provas anteriores, resumos, códigos ou listas para ajudar os próximos alunos da disciplina."
+        action={<ButtonLink href="/materiais/enviar">Enviar material</ButtonLink>}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {state.items.map((item) => {
+        const isAnalyzing = item.status === 'pending' && !item.moderationReason;
+        return (
+          <Card key={item.id} padding="md">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="min-w-0">
+                <div className="font-heading font-bold text-14-5 text-ink">{item.title}</div>
+                <div className="text-12-5 text-ink-2 mt-0.5">
+                  {item.disciplineName ?? item.disciplineId}
+                  {item.disciplineCode ? ` (${item.disciplineCode})` : ''} · {TYPE_LABEL[item.type]} · {item.fileKind}{' '}
+                  · {item.addedAt}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {item.status === 'published' ? (
+                  <Tag tone="good" icon={<CheckCircle2 size={13} aria-hidden />}>
+                    Publicado
+                  </Tag>
+                ) : isAnalyzing ? (
+                  <Tag tone="warn" icon={<Clock3 size={13} aria-hidden />}>
+                    Analisando...
+                  </Tag>
+                ) : item.status === 'pending' ? (
+                  <Tag tone="warn" icon={<Clock3 size={13} aria-hidden />}>
+                    Em revisão manual
+                  </Tag>
+                ) : (
+                  <Tag tone="danger" icon={<XCircle size={13} aria-hidden />}>
+                    Não aprovado
+                  </Tag>
+                )}
+                {item.status !== 'rejected' && (
+                  <ButtonLink href={`/materiais/${item.id}`} variant="secondary" size="sm">
+                    Ver material
+                  </ButtonLink>
+                )}
+              </div>
+            </div>
+
+            {item.note && (
+              <p className="text-13 text-ink-2 leading-[1.5] mt-2.5 bg-surface-sunken rounded-md p-2.5">{item.note}</p>
+            )}
+
+            {item.status !== 'published' && item.moderationReason && (
+              <p
+                className={`text-12 mt-2.5 rounded-md py-2 px-3 ${
+                  item.status === 'rejected' ? 'bg-danger-tint text-danger' : 'bg-warn-tint text-accent-2-ink'
+                }`}
+              >
+                <strong>{item.status === 'rejected' ? 'Motivo:' : 'Em revisão:'}</strong> {item.moderationReason}
+              </p>
+            )}
+          </Card>
+        );
+      })}
     </div>
   );
 }
