@@ -1,13 +1,14 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { parseTrackedIds, serializeTrackedIds, toggleTrackedId, TRACKED_STORAGE_KEY } from './trackedDisciplines';
+import { addTrackedIds, parseTrackedIds, serializeTrackedIds, toggleTrackedId, TRACKED_STORAGE_KEY } from './trackedDisciplines';
 
 interface TrackedDisciplinesContextValue {
   trackedIds: ReadonlySet<string>;
   hydrated: boolean;
   isTracked: (id: string) => boolean;
   toggleTracked: (id: string) => boolean;
+  trackMany: (newIds: readonly string[]) => number;
 }
 
 const TrackedDisciplinesContext = createContext<TrackedDisciplinesContextValue | null>(null);
@@ -47,8 +48,24 @@ export function TrackedDisciplinesProvider({ children }: { children: ReactNode }
     [ids],
   );
 
+  const trackMany = useCallback(
+    (newIds: readonly string[]) => {
+      const next = addTrackedIds(ids, newIds);
+      const addedCount = next.length - ids.length;
+      if (addedCount === 0) return 0;
+      setIds(next);
+      try {
+        localStorage.setItem(TRACKED_STORAGE_KEY, serializeTrackedIds(next));
+      } catch {
+        // ignore storage write errors
+      }
+      return addedCount;
+    },
+    [ids],
+  );
+
   return (
-    <TrackedDisciplinesContext.Provider value={{ trackedIds, hydrated, isTracked, toggleTracked }}>
+    <TrackedDisciplinesContext.Provider value={{ trackedIds, hydrated, isTracked, toggleTracked, trackMany }}>
       {children}
     </TrackedDisciplinesContext.Provider>
   );

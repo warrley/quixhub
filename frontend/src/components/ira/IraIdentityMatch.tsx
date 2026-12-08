@@ -35,7 +35,6 @@ export function IraIdentityMatch({
   showNameInRanking,
   onClaim,
   onToggleShowName,
-  onStudentNameChange,
 }: {
   entries: IraEntry[];
   ira: number;
@@ -44,7 +43,6 @@ export function IraIdentityMatch({
   showNameInRanking: boolean;
   onClaim: (student: CampusStudent | null) => void;
   onToggleShowName: (show: boolean) => void;
-  onStudentNameChange: (name: string | null) => void;
 }) {
   const snapshot = useCampusSnapshot();
   const hasPdf = entries.some((e) => e.source === 'pdf');
@@ -98,28 +96,20 @@ export function IraIdentityMatch({
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showNameInRanking}
-                onChange={(e) => onToggleShowName(e.target.checked)}
-                className="accent-[var(--color-accent)] w-4 h-4 cursor-pointer"
-              />
-              <span>
-                {studentName?.trim()
-                  ? `Mostrar meu nome (${studentName.trim().split(' ')[0]}) no ranking`
-                  : 'Mostrar meu nome no ranking'}
+            {studentName?.trim() ? (
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showNameInRanking}
+                  onChange={(e) => onToggleShowName(e.target.checked)}
+                  className="accent-[var(--color-accent)] w-4 h-4 cursor-pointer"
+                />
+                <span>Mostrar meu nome ({studentName.trim()}) no ranking</span>
+              </label>
+            ) : (
+              <span className="text-11-5 text-ink-3">
+                Importe o PDF do histórico para exibir seu nome no ranking
               </span>
-            </label>
-            {showNameInRanking && (
-              <input
-                type="text"
-                value={studentName ?? ''}
-                onChange={(e) => onStudentNameChange(e.target.value || null)}
-                placeholder="Seu nome no ranking"
-                aria-label="Nome exibido no ranking"
-                className="h-7 w-44 rounded-md border border-line bg-surface px-2 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-accent"
-              />
             )}
             <button
               type="button"

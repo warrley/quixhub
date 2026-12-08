@@ -121,7 +121,7 @@ export async function parseHistoricoPdf(file: File): Promise<ParsedHistorico> {
     const match = line.match(ROW_RE);
     if (!match) continue;
 
-    const [, period, , , ch, , , notaRaw, situacao] = match;
+    const [, period, , code, ch, , , notaRaw, situacao] = match;
     const nota = toNumber(notaRaw);
     const workload = toNumber(ch) ?? 0;
     const disciplineName = (lines[i - 1] ?? '').trim();
@@ -129,6 +129,7 @@ export async function parseHistoricoPdf(file: File): Promise<ParsedHistorico> {
 
     entries.push({
       disciplineName,
+      disciplineCode: code,
       grade: nota ?? '',
       workload,
       situacao: situacaoFromSituacao(situacao, nota),

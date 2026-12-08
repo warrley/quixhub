@@ -3,14 +3,15 @@
 import { UnderConstruction } from '@/components/UnderConstruction';
 
 import { LogOut, Sparkles, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { MonolithSkyline } from '@/components/QuixadaMotif';
-import { currentUser, disciplines } from '@/data/mock';
+import { disciplines } from '@/data/mock';
+import { api, type CurrentUser } from '@/lib/api';
 import { ACCENT_VAR } from '@/lib/accent';
 import { clampIra } from '@/lib/statistics';
 import { useTour } from '@/lib/tourContext';
@@ -43,8 +44,17 @@ function ProfileContent() {
   const router = useRouter();
   const { ira } = useIra();
   const { startPageTour } = useTour();
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const [trackedIds, setTrackedIds] = useState(new Set(disciplines.filter((d) => d.tracked).map((d) => d.id)));
   const [notifs, setNotifs] = useState({ emailDeadlines: true, pushDeadlines: true, weeklyDigest: false });
+
+  useEffect(() => {
+    api.me().then(setUser).catch(() => setUser(null));
+  }, []);
+
+  const displayName = user?.name ?? 'Estudante QuixHub';
+  const displayEmail = user?.email ?? 'Entre para sincronizar seu perfil';
+  const displayCourse = user?.course ?? 'Campus Quixadá';
 
   const tracked = disciplines.filter((d) => trackedIds.has(d.id));
 
@@ -55,11 +65,11 @@ function ProfileContent() {
         <MonolithSkyline className="absolute right-0 bottom-0 h-[120px] w-[360px] text-accent opacity-45" />
         <div className="relative flex items-center justify-between gap-4 flex-wrap p-5 sm:p-6">
           <div className="flex items-center gap-4">
-            <Avatar name={currentUser.name} size="lg" />
+            <Avatar name={displayName} size="lg" />
             <div>
-              <h1 className="font-heading font-bold text-xl text-ink">{currentUser.name}</h1>
-              <div className="text-13 text-ink-2">{currentUser.email}</div>
-              <div className="text-12-5 text-ink-3 mt-0.5">{currentUser.course} · UFC Quixadá</div>
+              <h1 className="font-heading font-bold text-xl text-ink">{displayName}</h1>
+              <div className="text-13 text-ink-2">{displayEmail}</div>
+              <div className="text-12-5 text-ink-3 mt-0.5">{displayCourse} · UFC Quixadá</div>
             </div>
           </div>
           <button

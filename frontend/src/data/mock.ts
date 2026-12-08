@@ -5,12 +5,6 @@ import type { CalendarEvent, Discipline, Material } from './types';
 // fixed date instead of the real clock until they're wired to the backend.
 export const MOCK_TODAY = '2026-07-16';
 
-export const currentUser = {
-  name: 'Guilherme Farias',
-  email: 'guilherme.farias@alu.ufc.br',
-  course: 'Engenharia de Software',
-};
-
 export const disciplines: Discipline[] = [
   {
     id: 'estrutura-de-dados',

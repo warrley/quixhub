@@ -129,6 +129,7 @@ export interface IraEntry {
   id: string;
   disciplineName: string;
   disciplineId?: string;
+  disciplineCode?: string;
   grade: number;
   workload: number;
   situacao?: 'aprovado' | 'reprovado' | 'em_andamento' | 'trancado' | 'outro';
