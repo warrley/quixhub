@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "seed:admin": "tsx src/db/seed-admin.ts",
-    "seed:disciplines": "tsx src/db/seed-disciplines.ts"
+    "seed:disciplines": "tsx src/db/seed-disciplines.ts",
+    "seed:materials": "tsx src/db/seed-ufc-materials.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
