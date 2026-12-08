@@ -1,14 +1,17 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { redirect, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { MonolithSkyline } from '@/components/QuixadaMotif';
 import { StatBar } from '@/components/StatBar';
 import { Tag } from '@/components/Tag';
 import { ApiError, api } from '@/lib/api';
 import { summarizeProfessor } from '@/lib/feedbackSummary';
+import { useTour } from '@/lib/tourContext';
 import { Skeleton } from '@/components/Skeleton';
 import type { Discipline, DisciplineProfessorStats, FeedbackComment, Offering } from '@/data/types';
 
@@ -58,6 +61,7 @@ function ProfessorDisciplineContent() {
   const router = useRouter();
   const professor = searchParams.get('professor') ?? '';
   const semesterInputId = useId();
+  const { startPageTour } = useTour();
 
   const [discipline, setDiscipline] = useState<Discipline | null | undefined>(undefined);
   const [stats, setStats] = useState<DisciplineProfessorStats | null | undefined>(undefined);
@@ -123,42 +127,56 @@ function ProfessorDisciplineContent() {
 
   return (
     <div>
-      <div className="h-[120px] rounded-lg relative flex items-end py-5 px-6 my-2 mb-6 overflow-hidden text-white bg-gradient-brand before:content-[''] before:absolute before:inset-0 before:[background:radial-gradient(120%_160%_at_100%_0%,oklch(100%_0_0_/_18%),transparent_60%)]">
-        <Link href="/opinioes" className="absolute top-4 left-5 text-xs font-semibold text-white/90 no-underline flex items-center gap-1">
-          <ArrowLeft size={13} /> Opiniões
-        </Link>
-        <div>
-          <div className="text-11 font-semibold text-white/80">{discipline.code} · todos os semestres</div>
-          <h1 className="font-heading font-bold text-xl">{discipline.name}</h1>
-          <div className="text-13 text-white/90">{professor}</div>
+      <div className="min-h-[144px] rounded-xl relative flex flex-col justify-between p-5 sm:p-6 my-2 mb-6 overflow-hidden text-white bg-gradient-monolith shadow-sm">
+        <MonolithSkyline className="absolute right-0 bottom-0 h-[125px] w-[360px] text-white opacity-35" />
+
+        <div className="relative z-[1] flex items-center justify-between gap-3">
+          <Link href="/opinioes" className="text-xs font-semibold text-white/90 no-underline flex items-center gap-1 hover:text-white">
+            <ArrowLeft size={13} aria-hidden="true" /> Opiniões
+          </Link>
+          <button
+            type="button"
+            onClick={() => startPageTour('opinioes-professor')}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/18 hover:bg-white/28 border border-white/25 text-white font-heading font-semibold text-11-5 cursor-pointer transition-colors"
+          >
+            <Sparkles size={12} aria-hidden="true" /> Como usar
+          </button>
+        </div>
+
+        <div className="relative z-[1] mt-4">
+          <div className="text-11 font-semibold text-white/85">{discipline.code} · todos os semestres</div>
+          <h1 className="font-heading font-bold text-xl sm:text-2xl mt-0.5">{discipline.name}</h1>
+          <div className="text-13 text-white/90 mt-0.5">{professor}</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 min-[860px]:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div>
-          <div className="flex justify-between items-baseline mb-3">
-            <span className="font-heading font-bold text-12-5">Feedback geral</span>
-            <span className="text-11 font-semibold text-ink-3">{stats?.stats.totalReviews ?? 0} respostas</span>
-          </div>
+          <Card padding="md" className="mb-6" data-tour="prof-metrics">
+            <div className="flex justify-between items-baseline mb-3">
+              <span className="font-heading font-bold text-14-5 text-ink">Feedback geral</span>
+              <span className="text-11 font-semibold text-ink-3">{stats?.stats.totalReviews ?? 0} respostas</span>
+            </div>
 
-          {stats && stats.stats.totalReviews > 0 ? (
-            <>
-              <p className="text-13 text-ink-2 mb-3">{summarizeProfessor(stats.stats)}</p>
-              <StatBar label="Qualidade do material" value={`${stats.stats.materialQuality.toFixed(1)}/5`} percent={(stats.stats.materialQuality / 5) * 100} tone="var(--color-accent)" />
-              <StatBar label="Nível das provas" value={`${stats.stats.examDifficulty.toFixed(1)}/5`} percent={(stats.stats.examDifficulty / 5) * 100} tone="var(--color-warn)" />
-              <StatBar label="Nível dos trabalhos" value={`${stats.stats.workDifficulty.toFixed(1)}/5`} percent={(stats.stats.workDifficulty / 5) * 100} tone="var(--color-accent-3)" />
-              <div className="flex gap-1.5 mt-3 mb-6 flex-wrap">
-                {stats.stats.attendance && <Tag tone="accent2">{ATTENDANCE_LABEL[stats.stats.attendance] ?? stats.stats.attendance}</Tag>}
-                {stats.stats.groupWork && <Tag tone="accent3">Trabalho em grupo: {GROUP_WORK_LABEL[stats.stats.groupWork] ?? stats.stats.groupWork}</Tag>}
-              </div>
-            </>
-          ) : (
-            <p className="text-13 text-ink-2 mb-6">Nenhuma opinião ainda — seja o primeiro!</p>
-          )}
+            {stats && stats.stats.totalReviews > 0 ? (
+              <>
+                <p className="text-13 text-ink-2 mb-3">{summarizeProfessor(stats.stats)}</p>
+                <StatBar label="Qualidade do material" value={`${stats.stats.materialQuality.toFixed(1)}/5`} percent={(stats.stats.materialQuality / 5) * 100} tone="var(--color-accent)" />
+                <StatBar label="Nível das provas" value={`${stats.stats.examDifficulty.toFixed(1)}/5`} percent={(stats.stats.examDifficulty / 5) * 100} tone="var(--color-warn)" />
+                <StatBar label="Nível dos trabalhos" value={`${stats.stats.workDifficulty.toFixed(1)}/5`} percent={(stats.stats.workDifficulty / 5) * 100} tone="var(--color-accent-3)" />
+                <div className="flex gap-1.5 mt-3 flex-wrap">
+                  {stats.stats.attendance && <Tag tone="accent2">{ATTENDANCE_LABEL[stats.stats.attendance] ?? stats.stats.attendance}</Tag>}
+                  {stats.stats.groupWork && <Tag tone="accent3">Trabalho em grupo: {GROUP_WORK_LABEL[stats.stats.groupWork] ?? stats.stats.groupWork}</Tag>}
+                </div>
+              </>
+            ) : (
+              <p className="text-13 text-ink-2">Nenhuma opinião ainda — seja o primeiro!</p>
+            )}
+          </Card>
 
           {sortedOfferings.length > 0 && (
             <div className="mb-6">
-              <div className="font-heading font-bold text-12-5 mb-1.5">Ver um semestre específico</div>
+              <div className="font-heading font-bold text-13 text-ink mb-2">Ver um semestre específico</div>
               <div className="flex gap-1.5 flex-wrap">
                 {sortedOfferings.map((o) => (
                   <Link key={o.id} href={`/opinioes/${o.id}`}>
@@ -169,49 +187,55 @@ function ProfessorDisciplineContent() {
             </div>
           )}
 
-          <div className="font-heading font-bold text-12-5 mb-1.5">Comentários anônimos (todos os semestres)</div>
-          <div className="flex flex-col gap-2">
-            {comments.length === 0 && <p className="text-13 text-ink-2">Nenhum comentário ainda.</p>}
+          <div className="font-heading font-bold text-14-5 text-ink mb-2">Comentários anônimos (todos os semestres)</div>
+          <div className="flex flex-col gap-2.5">
+            {comments.length === 0 && (
+              <Card padding="md">
+                <p className="text-13 text-ink-2">Nenhum comentário aprovado ainda.</p>
+              </Card>
+            )}
             {comments.map((c, i) => (
-              <div key={i} className="border border-line bg-surface rounded-md py-3 px-3.5">
-                <p className="text-13 text-ink leading-[1.5]">{c.comment}</p>
+              <Card key={i} padding="sm">
+                <p className="text-13 text-ink leading-[1.55]">{c.comment}</p>
                 <p className="text-11 text-ink-3 mt-1.5">
                   {c.semester} · {new Date(c.createdAt).toLocaleDateString('pt-BR')}
                 </p>
-              </div>
+              </Card>
             ))}
           </div>
         </div>
 
         <div>
-          <div className="font-heading font-bold text-12-5 mb-1.5">Dar minha opinião</div>
-          <p className="text-11 text-ink-3 mb-2 leading-[1.5]">
-            Escolha, acima, o semestre que você cursou — se não estiver na lista, digite abaixo (ele é criado na hora).
-          </p>
-          <form onSubmit={handleGoToSemester} className="flex gap-1.5">
-            <label htmlFor={semesterInputId} className="sr-only">
-              Semestre cursado (ex: 2026.1)
-            </label>
-            <input
-              id={semesterInputId}
-              name="semester"
-              value={semesterInput}
-              onChange={(e) => {
-                setSemesterInput(e.target.value);
-                if (semesterError) setSemesterError('');
-              }}
-              placeholder="2026.1"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-invalid={semesterError ? true : undefined}
-              className="flex-1 min-w-0 border border-line bg-surface rounded-md py-2 px-3 text-13 text-ink outline-none"
-            />
-            <Button type="submit" disabled={creatingOffering}>
-              {creatingOffering ? '...' : 'Ir'}
-            </Button>
-          </form>
-          {semesterError && <p className="text-11 text-danger mt-1.5">{semesterError}</p>}
+          <Card padding="md" data-tour="prof-semester-form">
+            <div className="font-heading font-bold text-14-5 text-ink mb-1.5">Dar minha opinião</div>
+            <p className="text-12 text-ink-2 mb-3 leading-[1.5]">
+              Escolha um semestre listado ao lado ou digite abaixo no formato AAAA.N para abrir/criar a oferta na hora.
+            </p>
+            <form onSubmit={handleGoToSemester} className="flex gap-2">
+              <label htmlFor={semesterInputId} className="sr-only">
+                Semestre cursado (ex: 2026.1)
+              </label>
+              <input
+                id={semesterInputId}
+                name="semester"
+                value={semesterInput}
+                onChange={(e) => {
+                  setSemesterInput(e.target.value);
+                  if (semesterError) setSemesterError('');
+                }}
+                placeholder="2026.1"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={semesterError ? true : undefined}
+                className="flex-1 min-w-0 border-1-5 border-line bg-surface rounded-md py-2 px-3 text-13 text-ink outline-none focus:border-accent"
+              />
+              <Button type="submit" disabled={creatingOffering}>
+                {creatingOffering ? '...' : 'Ir'}
+              </Button>
+            </form>
+            {semesterError && <p className="text-11-5 text-danger mt-2">{semesterError}</p>}
+          </Card>
         </div>
       </div>
     </div>

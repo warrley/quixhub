@@ -2,16 +2,18 @@
 
 import { UnderConstruction } from '@/components/UnderConstruction';
 
-import { LogOut, X } from 'lucide-react';
+import { LogOut, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { MonolithSkyline } from '@/components/QuixadaMotif';
 import { currentUser, disciplines } from '@/data/mock';
 import { ACCENT_VAR } from '@/lib/accent';
 import { clampIra } from '@/lib/statistics';
+import { useTour } from '@/lib/tourContext';
 import { useIra } from '@/lib/iraStore';
 
 function Switch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
@@ -40,6 +42,7 @@ export default function Profile() {
 function ProfileContent() {
   const router = useRouter();
   const { ira } = useIra();
+  const { startPageTour } = useTour();
   const [trackedIds, setTrackedIds] = useState(new Set(disciplines.filter((d) => d.tracked).map((d) => d.id)));
   const [notifs, setNotifs] = useState({ emailDeadlines: true, pushDeadlines: true, weeklyDigest: false });
 
@@ -47,14 +50,27 @@ function ProfileContent() {
 
   return (
     <div>
-      <div className="flex items-center gap-4 my-2 mb-8">
-        <Avatar name={currentUser.name} size="lg" />
-        <div>
-          <div className="font-heading font-bold text-xl">{currentUser.name}</div>
-          <div className="text-13 text-ink-2">{currentUser.email}</div>
-          <div className="text-13 text-ink-2">{currentUser.course}</div>
+      <section className="relative overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm mt-2 mb-8">
+        <div className="absolute inset-0 bg-gradient-hero pointer-events-none" aria-hidden="true" />
+        <MonolithSkyline className="absolute right-0 bottom-0 h-[120px] w-[360px] text-accent opacity-45" />
+        <div className="relative flex items-center justify-between gap-4 flex-wrap p-5 sm:p-6">
+          <div className="flex items-center gap-4">
+            <Avatar name={currentUser.name} size="lg" />
+            <div>
+              <h1 className="font-heading font-bold text-xl text-ink">{currentUser.name}</h1>
+              <div className="text-13 text-ink-2">{currentUser.email}</div>
+              <div className="text-12-5 text-ink-3 mt-0.5">{currentUser.course} · UFC Quixadá</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => startPageTour('perfil')}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-line bg-surface/90 text-ink-2 font-heading font-semibold text-12-5 cursor-pointer hover:bg-accent-tint hover:text-accent-dark hover:border-accent transition-colors"
+          >
+            <Sparkles size={13} aria-hidden="true" /> Como usar
+          </button>
         </div>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-3 mb-8 max-w-[560px]">
         <Card padding="sm" className="flex flex-col items-center justify-center text-center">

@@ -4,6 +4,11 @@ import type { Meal, MealKind } from '@/data/types';
 import { allergenLabel, containsAvoided } from '@/lib/menu';
 
 const MEAL_ICON: Record<MealKind, LucideIcon> = { desjejum: Coffee, almoco: Sun, jantar: Moon };
+const MEAL_TILE: Record<MealKind, string> = {
+  desjejum: 'bg-accent-tint text-accent-dark',
+  almoco: 'bg-accent-2-tint text-accent-2-ink',
+  jantar: 'bg-accent-3-tint text-accent-3-dark',
+};
 
 export function AllergenChip({ allergen }: { allergen: string }) {
   return (
@@ -19,8 +24,8 @@ export function MealCard({ meal, avoided }: { meal: Meal; avoided: ReadonlySet<s
   return (
     <Card padding="md" className="@container">
       <div className="flex items-center gap-2.5 mb-2">
-        <span className="w-9 h-9 rounded-full flex items-center justify-center bg-accent-tint text-accent-dark shrink-0">
-          <Icon size={18} strokeWidth={2.25} />
+        <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${MEAL_TILE[meal.kind]}`}>
+          <Icon size={18} strokeWidth={2.25} aria-hidden="true" />
         </span>
         <h2 className="font-heading font-bold text-17">{meal.label}</h2>
       </div>

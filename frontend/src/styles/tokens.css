@@ -127,8 +127,10 @@
 :root {
   --gradient-brand: linear-gradient(135deg, var(--color-accent), var(--color-accent-3));
   --gradient-warm: linear-gradient(135deg, var(--color-accent-2), var(--color-accent-4));
-  --gradient-hero: radial-gradient(120% 140% at 15% 0%, oklch(53% 0.2 264 / 16%), transparent 55%),
-    radial-gradient(90% 120% at 100% 10%, oklch(78% 0.16 78 / 18%), transparent 60%);
+  --gradient-sertao: linear-gradient(135deg, oklch(76% 0.16 74), oklch(66% 0.18 38));
+  --gradient-monolith: linear-gradient(135deg, oklch(44% 0.18 262), oklch(50% 0.17 280) 62%, oklch(56% 0.15 45));
+  --gradient-hero: radial-gradient(115% 145% at 12% 0%, oklch(53% 0.2 264 / 16%), transparent 56%),
+    radial-gradient(95% 125% at 96% 8%, oklch(78% 0.16 78 / 20%), transparent 58%);
   --gradient-cta: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark));
   --shadow-btn-primary: var(--shadow-glow), inset 0 -2px 0 oklch(0% 0 0 / 12%);
   color-scheme: light;
@@ -178,8 +180,10 @@
   --color-danger: oklch(70% 0.18 25);
   --color-danger-tint: oklch(28% 0.06 25);
 
-  --gradient-hero: radial-gradient(120% 140% at 15% 0%, oklch(72% 0.15 264 / 14%), transparent 55%),
-    radial-gradient(90% 120% at 100% 10%, oklch(75% 0.14 78 / 12%), transparent 60%);
+  --gradient-sertao: linear-gradient(135deg, oklch(72% 0.14 74), oklch(65% 0.16 38));
+  --gradient-monolith: linear-gradient(135deg, oklch(34% 0.14 262), oklch(39% 0.14 280) 62%, oklch(43% 0.12 45));
+  --gradient-hero: radial-gradient(120% 140% at 15% 0%, oklch(72% 0.15 264 / 16%), transparent 55%),
+    radial-gradient(90% 120% at 96% 10%, oklch(75% 0.14 78 / 14%), transparent 60%);
   --gradient-cta: linear-gradient(135deg, var(--color-accent), var(--color-accent-active));
 
   --shadow-sm: 0 1px 2px oklch(0% 0 0 / 30%);
@@ -227,8 +231,10 @@
     --color-warn-tint: oklch(30% 0.05 75);
     --color-danger: oklch(70% 0.18 25);
     --color-danger-tint: oklch(28% 0.06 25);
-    --gradient-hero: radial-gradient(120% 140% at 15% 0%, oklch(72% 0.15 264 / 14%), transparent 55%),
-      radial-gradient(90% 120% at 100% 10%, oklch(75% 0.14 78 / 12%), transparent 60%);
+    --gradient-sertao: linear-gradient(135deg, oklch(72% 0.14 74), oklch(65% 0.16 38));
+    --gradient-monolith: linear-gradient(135deg, oklch(34% 0.14 262), oklch(39% 0.14 280) 62%, oklch(43% 0.12 45));
+    --gradient-hero: radial-gradient(120% 140% at 15% 0%, oklch(72% 0.15 264 / 16%), transparent 55%),
+      radial-gradient(90% 120% at 96% 10%, oklch(75% 0.14 78 / 14%), transparent 60%);
     --gradient-cta: linear-gradient(135deg, var(--color-accent), var(--color-accent-active));
     --shadow-sm: 0 1px 2px oklch(0% 0 0 / 30%);
     --shadow-md: 0 8px 24px -10px oklch(0% 0 0 / 45%);

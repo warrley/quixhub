@@ -8,6 +8,7 @@ import { Card } from '@/components/Card';
 import { Dialog } from '@/components/Dialog';
 import { EmptyState } from '@/components/EmptyState';
 import { MaterialPreview, isPreviewableKind } from '@/components/MaterialPreview';
+import { PageHero } from '@/components/PageHero';
 import { RowSkeleton } from '@/components/Skeleton';
 import { TagButton } from '@/components/Tag';
 import { useToast } from '@/components/Toast';
@@ -110,8 +111,12 @@ export default function ModerationQueue() {
 
   return (
     <div>
-      <h1 className="font-heading font-bold text-22 my-2 mb-1">Fila de moderação</h1>
-      <p className="text-13 text-ink-2 mb-5">Materiais e comentários encaminhados para revisão manual.</p>
+      <PageHero
+        kicker="Administração · Triagem IA"
+        title="Fila de moderação"
+        subtitle="Materiais e comentários encaminhados para revisão manual por ambiguidade ou arquivos compactados."
+        tourPageKey="moderacao"
+      />
 
       {state.kind === 'loading' && (
         <div className="flex flex-col gap-2.5">
@@ -151,7 +156,7 @@ export default function ModerationQueue() {
 
       {state.kind === 'ready' && (
         <>
-          <div className="flex gap-2 flex-wrap mb-5" role="tablist" aria-label="Tipo de fila">
+          <div data-tour="moderacao-tabs" className="flex gap-2 flex-wrap mb-5" role="tablist" aria-label="Tipo de fila">
             <TagButton tone={tab === 'materials' ? 'selected' : 'outline'} onClick={() => setTab('materials')}>
               Materiais ({state.materials.length})
             </TagButton>
@@ -160,7 +165,8 @@ export default function ModerationQueue() {
             </TagButton>
           </div>
 
-          {tab === 'materials' &&
+          <div data-tour="moderacao-list">
+            {tab === 'materials' &&
             (state.materials.length === 0 ? (
               <EmptyState
                 icon={<Check size={26} />}
@@ -285,6 +291,7 @@ export default function ModerationQueue() {
                 })}
               </div>
             ))}
+          </div>
         </>
       )}
       <Dialog

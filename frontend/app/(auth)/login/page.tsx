@@ -55,13 +55,25 @@ export default function Login() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        {error && <p className="text-13 text-danger mb-4">{error}</p>}
+        {error && (
+          <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-4">
+            {error}
+          </p>
+        )}
         <Button type="submit" block disabled={submitting}>
           {submitting ? 'Entrando...' : 'Entrar'}
         </Button>
       </form>
       <p className="text-center mt-5 text-13 text-ink-2">
-        Novo por aqui? <Link href="/cadastro" className="font-semibold no-underline">Criar conta</Link>
+        Novo por aqui?{' '}
+        <Link href="/cadastro" className="font-semibold text-accent-dark no-underline hover:underline">
+          Criar conta
+        </Link>
+      </p>
+      <p className="text-center mt-2 text-12 text-ink-3">
+        <Link href="/" className="no-underline text-ink-3 hover:text-ink">
+          Explorar sem entrar →
+        </Link>
       </p>
     </>
   );
