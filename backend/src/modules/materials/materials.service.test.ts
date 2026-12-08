@@ -5,6 +5,7 @@ import {
   createMaterial,
   getMaterialById,
   getMaterialDetail,
+  listByUploader,
   listPending,
   listPublished,
   listPublishedByDiscipline,
@@ -68,12 +69,33 @@ describe('listPending', () => {
   });
 });
 
+describe('listByUploader', () => {
+  it('returns all statuses for the uploader and excludes other uploaders', async () => {
+    const alice = await makeUser();
+    const bob = await makeUser();
+    const disc = await makeDiscipline();
+
+    await makeMaterial({ disciplineId: disc.id, uploaderId: alice.id, status: 'published', title: 'Pub' });
+    await makeMaterial({ disciplineId: disc.id, uploaderId: alice.id, status: 'pending', title: 'Pend' });
+    await makeMaterial({ disciplineId: disc.id, uploaderId: alice.id, status: 'rejected', title: 'Rej' });
+    await makeMaterial({ disciplineId: disc.id, uploaderId: bob.id, status: 'published', title: 'BobPub' });
+
+    const rows = await listByUploader(alice.id);
+    expect(rows.map((r) => r.title).sort()).toEqual(['Pend', 'Pub', 'Rej']);
+  });
+});
+
 describe('setMaterialStatus', () => {
   it('updates status and returns null for an unknown id', async () => {
     const material = await makeMaterial({ status: 'pending' });
 
+    const pendingWithReason = await setMaterialStatus(material.id, 'pending', 'Revisão manual');
+    expect(pendingWithReason?.status).toBe('pending');
+    expect(pendingWithReason?.moderationReason).toBe('Revisão manual');
+
     const approved = await setMaterialStatus(material.id, 'published');
     expect(approved?.status).toBe('published');
+    expect(approved?.moderationReason).toBeNull();
 
     expect(await setMaterialStatus('00000000-0000-0000-0000-000000000000', 'published')).toBeNull();
   });

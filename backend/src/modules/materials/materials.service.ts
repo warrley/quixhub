@@ -72,6 +72,15 @@ export async function listPending() {
   return Promise.all(rows.map((row) => withDerived(row)));
 }
 
+export async function listByUploader(uploaderId: string) {
+  const rows = await db.query.materials.findMany({
+    where: eq(materials.uploaderId, uploaderId),
+    with: { uploader: true, discipline: true },
+    orderBy: (m, { desc }) => desc(m.createdAt),
+  });
+  return Promise.all(rows.map((row) => withDerived(row, uploaderId)));
+}
+
 export async function getMaterialById(id: string) {
   return db.query.materials.findFirst({ where: eq(materials.id, id) });
 }
@@ -94,17 +103,21 @@ export async function createMaterial(input: NewMaterial) {
 
 export async function setMaterialStatus(
   id: string,
-  status: 'published' | 'rejected',
+  status: 'published' | 'pending' | 'rejected',
   reason?: string | null,
 ) {
+  const moderationReason =
+    status === 'published'
+      ? null
+      : status === 'rejected'
+        ? (reason?.trim() || 'Material não aprovado pela moderação.')
+        : (reason?.trim() || null);
+
   const [row] = await db
     .update(materials)
     .set({
       status,
-      moderationReason:
-        status === 'published'
-          ? null
-          : (reason?.trim() || 'Material não aprovado pela moderação.'),
+      moderationReason,
     })
     .where(eq(materials.id, id))
     .returning();
