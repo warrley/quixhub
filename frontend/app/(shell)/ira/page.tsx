@@ -17,8 +17,8 @@ import { IraRanking } from '@/components/ira/IraRanking';
 import { IraRealDistributionChart } from '@/components/ira/IraRealDistributionChart';
 import { IraWhatIfSimulator } from '@/components/ira/IraWhatIfSimulator';
 import { QuickAddDisciplineForm } from '@/components/ira/QuickAddDisciplineForm';
-import { currentUser } from '@/data/mock';
 import type { IraEntry } from '@/data/types';
+import { api, type CurrentUser } from '@/lib/api';
 import { CampusSnapshotContext } from '@/lib/campusSnapshotContext';
 import type { CampusSnapshotRequest, CampusSnapshotResponse } from '@/lib/iraCampusApi';
 import {
@@ -33,6 +33,8 @@ import {
 import { semesterIndex, semesterLabel, type CampusStudent, type RankingFilter, type StatusGroup } from '@/lib/iraCampus';
 import { CAMPUS_UPDATED_AT, normalizeCourse } from '@/lib/iraCampusData';
 import { useIra } from '@/lib/iraStore';
+import { matchSemesterDisciplineIds } from '@/lib/trackedDisciplines';
+import { useTrackedDisciplines } from '@/lib/trackedDisciplinesStore';
 
 type DraftEntry = Omit<IraEntry, 'id' | 'grade'> & { grade: number | '' };
 type GradeAndSituacao = Pick<DraftEntry, 'grade' | 'situacao'>;
@@ -147,11 +149,30 @@ const COMPACT_LABEL = 'font-heading font-semibold text-11 text-ink-3';
 export default function Ira() {
   const { state, ira, addEntry, addEntries, updateEntry, removeEntry, removeEntries } = useIra();
   const { show } = useToast();
+  const { trackMany } = useTrackedDisciplines();
   const semesterStats = computeSemesterStats(state.entries);
 
-  const myCourse = normalizeCourse(currentUser.course);
-  const [comparisonCourse, setComparisonCourse] = useState<string | null>(myCourse ?? currentUser.course);
+  const [accountUser, setAccountUser] = useState<CurrentUser | null>(null);
+  const [claimedStudent, setClaimedStudent] = useState<CampusStudent | null>(null);
+  const [showNameInRanking, setShowNameInRanking] = useState(false);
+  const [studentName, setStudentName] = useState<string | null>(null);
+
+  const myCourse = normalizeCourse(claimedStudent?.course ?? accountUser?.course);
+  const [comparisonCourse, setComparisonCourse] = useState<string | null>(null);
   const [statusGroup, setStatusGroup] = useState<StatusGroup>('ativos');
+
+  useEffect(() => {
+    api
+      .me()
+      .then((user) => {
+        setAccountUser(user);
+        const normalized = normalizeCourse(user?.course);
+        if (normalized) {
+          setComparisonCourse((cur) => cur ?? normalized);
+        }
+      })
+      .catch(() => setAccountUser(null));
+  }, []);
 
   const inferredIngresso = useMemo(() => {
     let earliest: { label: string; idx: number } | null = null;
@@ -163,9 +184,6 @@ export default function Ira() {
   }, [state.entries]);
 
   const [manualIngresso, setManualIngresso] = useState<string | null>(null);
-  const [claimedStudent, setClaimedStudent] = useState<CampusStudent | null>(null);
-  const [showNameInRanking, setShowNameInRanking] = useState(false);
-  const [studentName, setStudentName] = useState<string | null>(null);
 
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showStats, setShowStats] = useState(true);
@@ -444,7 +462,7 @@ export default function Ira() {
     setReview((cur) => cur?.filter((_, i) => i !== index) ?? cur);
   }
 
-  function confirmReview() {
+  async function confirmReview() {
     if (!review) return;
     if (review.some((e) => gradeSituacaoError(e.grade, e.situacao) !== null)) {
       show('Corrija as notas destacadas ou remova essas disciplinas.');
@@ -491,7 +509,26 @@ export default function Ira() {
     setReviewStudentName(undefined);
     setFileName(undefined);
     setPrintedIra(undefined);
-    show(previousPdfIds.length > 0 ? 'Histórico atualizado com sucesso!' : 'Histórico importado com sucesso!');
+
+    let trackedAdded = 0;
+    try {
+      const catalog = await api.getDisciplines();
+      const matchedIds = matchSemesterDisciplineIds(nextEntries, catalog);
+      if (matchedIds.length > 0) {
+        trackedAdded = trackMany(matchedIds);
+      }
+    } catch {
+      // catalog unavailable — IRA import still succeeded
+    }
+
+    const baseMsg = previousPdfIds.length > 0 ? 'Histórico atualizado com sucesso!' : 'Histórico importado com sucesso!';
+    if (trackedAdded > 0) {
+      show(
+        `${baseMsg} ${trackedAdded} ${trackedAdded === 1 ? 'disciplina do semestre adicionada às acompanhadas' : 'disciplinas do semestre adicionadas às acompanhadas'}.`,
+      );
+    } else {
+      show(baseMsg);
+    }
   }
 
   return (
@@ -566,10 +603,13 @@ export default function Ira() {
             showNameInRanking={showNameInRanking}
             onClaim={(student) => {
               updateIdentity(student, student ? showNameInRanking : false);
-              if (student) show('Identidade confirmada na base SIGAA!');
+              if (student) {
+                const normalized = normalizeCourse(student.course);
+                if (normalized) setComparisonCourse(normalized);
+                show('Identidade confirmada na base SIGAA!');
+              }
             }}
             onToggleShowName={(next) => updateIdentity(claimedStudent, next)}
-            onStudentNameChange={(nextName) => updateIdentity(claimedStudent, showNameInRanking, nextName)}
           />
 
           <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
