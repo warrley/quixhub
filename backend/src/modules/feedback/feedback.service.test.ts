@@ -5,6 +5,7 @@ import {
   getComments,
   getDisciplineStats,
   getOfferingStats,
+  listMyFeedback,
   listPendingComments,
   setCommentStatus,
   submitFeedback,
@@ -177,5 +178,43 @@ describe('getDisciplineStats', () => {
     const result = await getDisciplineStats(discipline.id);
 
     expect(result).toHaveLength(0);
+  });
+});
+
+describe('listMyFeedback', () => {
+  it('returns only the requesting user opinions with moderation status and reason without leaking voterHash', async () => {
+    const discA = await makeDiscipline({ id: 'disc-a', name: 'Algoritmos', code: 'QXD0001' });
+    const discB = await makeDiscipline({ id: 'disc-b', name: 'Redes', code: 'QXD0002' });
+    const offA = await makeOffering({ disciplineId: discA.id, professor: 'Prof A', semester: '2026.1' });
+    const offB = await makeOffering({ disciplineId: discB.id, professor: 'Prof B', semester: '2025.2' });
+
+    await submitFeedback('user-1', offA.id, {
+      materialQuality: 5,
+      comment: 'Ótimas listas',
+      commentStatus: 'published',
+    });
+    const pendingRow = await submitFeedback('user-1', offB.id, {
+      examDifficulty: 4,
+      comment: 'Texto rejeitado',
+      commentStatus: 'pending',
+      moderationReason: 'Foque na disciplina, sem ataques pessoais.',
+    });
+    await setCommentStatus(pendingRow.id, 'rejected');
+
+    await submitFeedback('user-2', offA.id, {
+      materialQuality: 2,
+      comment: 'Opinião de outra pessoa',
+      commentStatus: 'published',
+    });
+
+    const mine = await listMyFeedback('user-1');
+
+    expect(mine).toHaveLength(2);
+    expect(mine.every((m) => !('voterHash' in m))).toBe(true);
+    const byOffering = Object.fromEntries(mine.map((m) => [m.offeringId, m]));
+    expect(byOffering[offA.id].commentStatus).toBe('published');
+    expect(byOffering[offA.id].disciplineName).toBe('Algoritmos');
+    expect(byOffering[offB.id].commentStatus).toBe('rejected');
+    expect(byOffering[offB.id].moderationReason).toBe('Foque na disciplina, sem ataques pessoais.');
   });
 });

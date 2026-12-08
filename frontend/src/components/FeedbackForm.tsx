@@ -31,6 +31,7 @@ export function FeedbackForm({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [hasExisting, setHasExisting] = useState(false);
   const [existingCommentStatus, setExistingCommentStatus] = useState<CommentStatus | undefined>(undefined);
+  const [existingModerationReason, setExistingModerationReason] = useState<string | null>(null);
 
   // Pre-fill with whatever the user already submitted for this offering,
   // instead of always opening blank — resubmitting is an upsert server-side,
@@ -52,6 +53,7 @@ export function FeedbackForm({
           });
           setHasExisting(true);
           setExistingCommentStatus(existing.comment ? existing.commentStatus : undefined);
+          setExistingModerationReason(existing.moderationReason ?? null);
         }
         setStatus('idle');
       })
@@ -212,15 +214,20 @@ export function FeedbackForm({
       />
 
       {existingCommentStatus === 'pending' && (
-        <div className="flex items-center gap-1.5 text-12 text-accent-2-ink bg-warn-tint rounded-md py-2 px-3 mb-3">
-          <Clock3 size={14} className="shrink-0" aria-hidden />
-          <span>Seu comentário anterior está em revisão pela moderação.</span>
+        <div className="flex items-start gap-1.5 text-12 text-accent-2-ink bg-warn-tint rounded-md py-2 px-3 mb-3">
+          <Clock3 size={14} className="shrink-0 mt-0.5" aria-hidden />
+          <span>
+            Seu comentário anterior está em revisão pela moderação.
+            {existingModerationReason ? ` Motivo: ${existingModerationReason}` : ''}
+          </span>
         </div>
       )}
 
       {existingCommentStatus === 'rejected' && (
-        <p className="text-12 text-ink-2 bg-surface-sunken rounded-md py-2 px-3 mb-3">
-          Seu comentário anterior não foi aprovado pela moderação. Você pode reescrevê-lo acima focando na disciplina.
+        <p className="text-12 text-danger bg-danger-tint rounded-md py-2 px-3 mb-3">
+          Seu comentário anterior não foi aprovado pela moderação.
+          {existingModerationReason ? ` Motivo: ${existingModerationReason}` : ''} Você pode reescrevê-lo acima focando
+          na disciplina.
         </p>
       )}
 

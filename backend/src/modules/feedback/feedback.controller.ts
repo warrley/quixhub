@@ -8,6 +8,7 @@ import {
   getDisciplineStatsBulk,
   getMyFeedback,
   getOfferingStats,
+  listMyFeedback,
   listPendingComments,
   setCommentStatus,
   submitFeedback,
@@ -123,8 +124,13 @@ export const myFeedback: RequestHandler = async (req, res) => {
       groupWork: row.groupWork,
       comment: row.comment,
       commentStatus: row.commentStatus,
+      moderationReason: row.moderationReason,
     },
   });
+};
+
+export const myFeedbackList: RequestHandler = async (req, res) => {
+  res.json({ feedback: await listMyFeedback(req.user!.id) });
 };
 
 export const deleteFeedback: RequestHandler = async (req, res) => {
@@ -160,7 +166,8 @@ export const rejectComment: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Comment not found' });
     return;
   }
-  const row = await setCommentStatus(safeId.data, 'rejected');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.slice(0, 300) : undefined;
+  const row = await setCommentStatus(safeId.data, 'rejected', reason);
   if (!row) {
     res.status(404).json({ error: 'Comment not found' });
     return;

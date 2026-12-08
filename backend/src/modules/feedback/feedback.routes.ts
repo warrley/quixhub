@@ -5,6 +5,7 @@ import * as feedbackController from './feedback.controller.js';
 export const feedbackRouter = Router();
 
 feedbackRouter.post('/', requireAuth, feedbackController.submit);
+feedbackRouter.get('/mine', requireAuth, feedbackController.myFeedbackList);
 feedbackRouter.get('/pending', requireAuth, requireAdmin, feedbackController.pendingComments);
 feedbackRouter.post('/:id/approve', requireAuth, requireAdmin, feedbackController.approveComment);
 feedbackRouter.post('/:id/reject', requireAuth, requireAdmin, feedbackController.rejectComment);

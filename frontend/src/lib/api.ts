@@ -7,6 +7,7 @@ import type {
   Material,
   MaterialType,
   MyFeedback,
+  MyFeedbackItem,
   Offering,
   OfferingSearchResult,
   OfferingStats,
@@ -175,6 +176,8 @@ export const api = {
     request<{ comments: FeedbackComment[] }>(`/feedback/offering/${offeringId}/comments`).then((r) => r.comments),
   getMyFeedback: (offeringId: string) =>
     request<{ feedback: MyFeedback | null }>(`/feedback/offering/${offeringId}/mine`).then((r) => r.feedback),
+  getMyFeedbackList: () =>
+    request<{ feedback: MyFeedbackItem[] }>('/feedback/mine').then((r) => r.feedback),
   deleteMyFeedback: (offeringId: string) =>
     request<void>(`/feedback/offering/${offeringId}/mine`, { method: 'DELETE' }),
   getDisciplineStats: (disciplineId: string) =>

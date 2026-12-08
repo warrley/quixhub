@@ -68,6 +68,19 @@ export interface MyFeedback {
   groupWork: string | null;
   comment: string | null;
   commentStatus?: CommentStatus;
+  moderationReason?: string | null;
+}
+
+export interface MyFeedbackItem extends MyFeedback {
+  offeringId: string;
+  disciplineId: string;
+  disciplineName: string;
+  disciplineCode: string;
+  professor: string;
+  semester: string;
+  commentStatus: CommentStatus;
+  moderationReason: string | null;
+  createdAt: string;
 }
 
 export interface DisciplineProfessorStats {

@@ -33,12 +33,17 @@ export default function OfferingDetail() {
   const [stats, setStats] = useState<OfferingStats | null>(null);
   const [comments, setComments] = useState<FeedbackComment[]>([]);
   const [siblings, setSiblings] = useState<Offering[]>([]);
+  const [hasMyOpinion, setHasMyOpinion] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   function load() {
     api.getOffering(params.id).then(setOffering).catch(() => setOffering(null));
     api.getOfferingStats(params.id).then(setStats);
     api.getOfferingComments(params.id).then(setComments);
+    api
+      .getMyFeedback(params.id)
+      .then((mine) => setHasMyOpinion(Boolean(mine)))
+      .catch(() => setHasMyOpinion(false));
   }
 
   useEffect(load, [params.id]);
@@ -134,7 +139,7 @@ export default function OfferingDetail() {
         <div>
           <div className="mb-4">
             <Button block onClick={() => setDialogOpen(true)}>
-              <MessageSquare size={16} /> Dar minha opinião
+              <MessageSquare size={16} /> {hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
             </Button>
           </div>
 
@@ -148,7 +153,11 @@ export default function OfferingDetail() {
         </div>
       </div>
 
-      <Dialog open={dialogOpen} title="Dar minha opinião" onClose={() => setDialogOpen(false)}>
+      <Dialog
+        open={dialogOpen}
+        title={hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
+        onClose={() => setDialogOpen(false)}
+      >
         <FeedbackForm
           offeringId={offering.id}
           onSubmitted={(commentStatus) => {

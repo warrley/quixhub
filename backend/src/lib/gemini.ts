@@ -27,27 +27,34 @@ export async function callGeminiJson(options: {
 
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: options.systemInstruction }] },
+    contents: [{ role: 'user', parts: options.parts }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: options.responseSchema,
     },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: options.systemInstruction }] },
-      contents: [{ role: 'user', parts: options.parts }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-        responseSchema: options.responseSchema,
-      },
-    }),
-    signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
   });
 
-  if (!res.ok) {
-    throw new GeminiUnavailableError(`Gemini API responded with ${res.status}`);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status !== 503 || attempt === 1) break;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+
+  if (!res || !res.ok) {
+    throw new GeminiUnavailableError(`Gemini API responded with ${res?.status ?? 'no response'}`);
   }
 
   const payload = (await res.json()) as {
