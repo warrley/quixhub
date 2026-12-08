@@ -93,6 +93,7 @@ export interface Material {
   anonymous: boolean;
   uploader?: string;
   status: 'published' | 'pending' | 'rejected';
+  moderationReason?: string | null;
 }
 
 export interface CalendarEvent {

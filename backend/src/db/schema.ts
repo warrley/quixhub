@@ -78,6 +78,7 @@ export const materials = pgTable('materials', {
   note: text('note'),
   anonymous: boolean('anonymous').notNull().default(true),
   status: materialStatusEnum('status').notNull().default('pending'),
+  moderationReason: text('moderation_reason'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

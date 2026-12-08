@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock3, Lock } from 'lucide-react';
+import { CheckCircle2, Clock3, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
@@ -9,7 +9,7 @@ import { SelectField, TextareaField, TextField } from '@/components/Field';
 import { ModerationBadge } from '@/components/ModerationBadge';
 import { Skeleton } from '@/components/Skeleton';
 import { UploadDropzone } from '@/components/UploadDropzone';
-import type { Discipline, MaterialType } from '@/data/types';
+import type { Discipline, Material, MaterialType } from '@/data/types';
 import { ApiError, api } from '@/lib/api';
 
 const ACCEPTED_TYPES = '.pdf,.zip,.rar,.7z,.png,.jpg,.jpeg,.webp,.md,.txt,.py,.c,.cpp,.java,.js,.ts,.sql';
@@ -59,7 +59,7 @@ function UploadContent() {
   const [error, setError] = useState<string | null>(null);
   const [unauthenticated, setUnauthenticated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedMaterial, setSubmittedMaterial] = useState<Material | null>(null);
 
   useEffect(() => {
     api
@@ -127,8 +127,8 @@ function UploadContent() {
 
     setSubmitting(true);
     try {
-      await api.uploadMaterial(formData);
-      setSubmitted(true);
+      const created = await api.uploadMaterial(formData);
+      setSubmittedMaterial(created);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setUnauthenticated(true);
@@ -140,27 +140,41 @@ function UploadContent() {
     }
   }
 
-  if (submitted) {
+  if (submittedMaterial) {
+    const published = submittedMaterial.status === 'published';
     return (
-      <div className="max-w-[420px] flex flex-col items-center text-center py-10 gap-3">
-        <div className="w-16 h-16 rounded-xl bg-gradient-warm flex items-center justify-center text-accent-2-ink shadow-glow-warm mb-2">
-          <Clock3 size={26} />
+      <div className="max-w-[440px] flex flex-col items-center text-center py-10 gap-3">
+        <div
+          className={`w-16 h-16 rounded-xl flex items-center justify-center mb-2 ${
+            published ? 'bg-good-tint text-good' : 'bg-gradient-warm text-accent-2-ink shadow-glow-warm'
+          }`}
+        >
+          {published ? <CheckCircle2 size={28} /> : <Clock3 size={26} />}
         </div>
-        <div className="font-heading font-bold text-lg">Material enviado!</div>
+        <div className="font-heading font-bold text-lg">
+          {published ? 'Material publicado!' : 'Material enviado para revisão!'}
+        </div>
         <p className="text-13-5 text-ink-2 leading-[1.55]">
-          Seu material entrou na fila de moderação e fica <strong>oculto para os outros alunos</strong> até ser
-          aprovado. Isso costuma levar até 24h.
+          {published ? (
+            <>Seu material foi validado automaticamente e já está disponível para toda a turma.</>
+          ) : (
+            <>
+              Seu material entrou na fila de moderação e fica <strong>oculto para os outros alunos</strong> até ser
+              aprovado.
+              {submittedMaterial.moderationReason ? ` (${submittedMaterial.moderationReason})` : ' Isso costuma levar até 24h.'}
+            </>
+          )}
         </p>
-        <ModerationBadge />
-        <div className="flex gap-2 mt-4">
-          <ButtonLink href="/materiais" variant="secondary">
-            Voltar para materiais
+        {!published && <ModerationBadge />}
+        <div className="flex gap-2 mt-4 flex-wrap justify-center">
+          <ButtonLink href={published ? `/materiais/${submittedMaterial.id}` : '/materiais'} variant="secondary">
+            {published ? 'Ver material publicado' : 'Voltar para materiais'}
           </ButtonLink>
           <Button
             type="button"
             variant="ghost"
             onClick={() => {
-              setSubmitted(false);
+              setSubmittedMaterial(null);
               setFile(null);
               setTitle('');
               setNote('');
@@ -177,7 +191,9 @@ function UploadContent() {
   return (
     <div>
       <h1 className="font-heading font-bold text-22 my-2 mb-1">Enviar material</h1>
-      <p className="text-13 text-ink-2 mb-6">Ajude a turma — todo envio passa por uma moderação rápida antes de ficar público.</p>
+      <p className="text-13 text-ink-2 mb-6">
+        Ajude a turma — nossa IA analisa o arquivo para publicar na hora ou encaminhar para revisão.
+      </p>
 
       {unauthenticated && (
         <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 mb-5 max-w-[480px]">
@@ -284,7 +300,7 @@ function UploadContent() {
         )}
 
         <Button type="submit" block disabled={submitting}>
-          {submitting ? 'Enviando...' : 'Enviar para moderação'}
+          {submitting ? 'Analisando e enviando...' : 'Enviar material'}
         </Button>
       </form>
     </div>

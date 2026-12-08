@@ -178,6 +178,12 @@ export default function ModerationQueue() {
                             {m.fileKind}
                           </div>
                           {m.note && <p className="text-12 text-ink-3 mt-1">{m.note}</p>}
+                          {m.moderationReason && (
+                            <p className="flex items-center gap-1.5 text-12 text-accent-2-ink mt-1.5">
+                              <Sparkles size={13} className="shrink-0" aria-hidden />
+                              <span>IA: {m.moderationReason}</span>
+                            </p>
+                          )}
                         </div>
                         <div className="flex gap-2 shrink-0 flex-wrap">
                           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => handleDownload(m)}>

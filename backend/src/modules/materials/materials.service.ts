@@ -38,6 +38,7 @@ async function withDerived(
     anonymous: row.anonymous,
     uploader: row.anonymous ? undefined : row.uploader.name,
     status: row.status,
+    moderationReason: row.moderationReason,
   };
 }
 
@@ -92,7 +93,11 @@ export async function createMaterial(input: NewMaterial) {
 }
 
 export async function setMaterialStatus(id: string, status: 'published' | 'rejected') {
-  const [row] = await db.update(materials).set({ status }).where(eq(materials.id, id)).returning();
+  const [row] = await db
+    .update(materials)
+    .set({ status, moderationReason: status === 'published' ? null : undefined })
+    .where(eq(materials.id, id))
+    .returning();
   return row ?? null;
 }
 

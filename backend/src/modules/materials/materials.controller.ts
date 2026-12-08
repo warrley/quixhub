@@ -2,7 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RequestHandler } from 'express';
 import { z } from 'zod';
+import { moderateMaterial } from '../../lib/materialModeration.js';
 import { buildObjectKey, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
+import { getDisciplineById } from '../disciplines/disciplines.service.js';
 import {
   createMaterial,
   getMaterialById,
@@ -78,11 +80,46 @@ export const create: RequestHandler = async (req, res) => {
   }
 
   const input = safeData.data;
+  const discipline = await getDisciplineById(input.disciplineId);
+  if (!discipline) {
+    res.status(400).json({ error: 'Disciplina não encontrada' });
+    return;
+  }
+
+  const moderation = await moderateMaterial({
+    disciplineName: discipline.name,
+    disciplineCode: discipline.code,
+    disciplineDescription: discipline.description,
+    type: input.type,
+    title: input.title,
+    note: input.note,
+    fileName: req.file.originalname,
+    mimeType: req.file.mimetype,
+    buffer: req.file.buffer,
+  });
+
+  if (moderation.decision === 'reject') {
+    res.status(422).json({
+      error: moderation.reason,
+      code: 'MATERIAL_REJECTED',
+    });
+    return;
+  }
+
   const storageKey = buildObjectKey(input.disciplineId, req.file.originalname);
   await ensureUploadDir(storageKey);
   await writeFile(resolveStoragePath(storageKey), req.file.buffer);
 
-  const material = await createMaterial({ ...input, storageKey, uploaderId: req.user!.id });
+  const status = moderation.decision === 'approve' ? 'published' : 'pending';
+  const moderationReason = moderation.decision === 'approve' ? null : moderation.reason;
+
+  const material = await createMaterial({
+    ...input,
+    storageKey,
+    uploaderId: req.user!.id,
+    status,
+    moderationReason,
+  });
   res.status(201).json({ material });
 };
 
