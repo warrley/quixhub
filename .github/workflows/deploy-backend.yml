@@ -66,22 +66,25 @@ jobs:
           chmod 700 ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" <<'EOF'
-            set -euo pipefail
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" 'bash -seuo pipefail' <<'EOF'
             cd ~/quixhub
             git pull --ff-only origin main
             docker compose up -d --build --remove-orphans
             docker exec quixhub-backend-1 node dist/db/migrate.js
             docker exec quixhub-backend-1 node dist/db/seed-disciplines.js
             docker exec quixhub-backend-1 node dist/db/seed-admin.js
+            healthy=0
             for i in $(seq 1 15); do
               if curl -fsS http://127.0.0.1:4000/api/health; then
                 echo ""
                 echo "Deploy verified!"
-                exit 0
+                healthy=1
+                break
               fi
               sleep 2
             done
-            docker logs --tail 50 quixhub-backend-1
-            exit 1
+            if [ "$healthy" -ne 1 ]; then
+              docker logs --tail 50 quixhub-backend-1
+              exit 1
+            fi
           EOF
