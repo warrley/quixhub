@@ -34,6 +34,9 @@ const createMaterialSchema = z.object({
   anonymous: z
     .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
     .default(true),
+  autoApprove: z
+    .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+    .default(false),
 });
 
 export const listMaterials: RequestHandler = async (req, res) => {
@@ -112,7 +115,7 @@ export const create: RequestHandler = async (req, res) => {
     return;
   }
 
-  const input = safeData.data;
+  const { autoApprove, ...input } = safeData.data;
   const discipline = await getDisciplineById(input.disciplineId);
   if (!discipline) {
     res.status(400).json({ error: 'Disciplina não encontrada' });
@@ -129,30 +132,34 @@ export const create: RequestHandler = async (req, res) => {
   await ensureUploadDir(storageKey);
   await writeFile(resolveStoragePath(storageKey), prepared.buffer);
 
+  const shouldAutoApprove = autoApprove && req.user!.role === 'admin';
+
   const material = await createMaterial({
     ...input,
     fileKind: prepared.fileKind ?? input.fileKind,
     storageKey,
     uploaderId: req.user!.id,
-    status: 'pending',
+    status: shouldAutoApprove ? 'published' : 'pending',
     moderationReason: null,
   });
 
-  void runBackgroundModeration({
-    materialId: material.id,
-    storageKey,
-    moderationInput: {
-      disciplineName: discipline.name,
-      disciplineCode: discipline.code,
-      disciplineDescription: discipline.description,
-      type: input.type,
-      title: input.title,
-      note: input.note,
-      fileName: prepared.fileName,
-      mimeType: prepared.mimeType,
-      buffer: prepared.buffer,
-    },
-  });
+  if (!shouldAutoApprove) {
+    void runBackgroundModeration({
+      materialId: material.id,
+      storageKey,
+      moderationInput: {
+        disciplineName: discipline.name,
+        disciplineCode: discipline.code,
+        disciplineDescription: discipline.description,
+        type: input.type,
+        title: input.title,
+        note: input.note,
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+        buffer: prepared.buffer,
+      },
+    });
+  }
 
   res.status(201).json({ material });
 };
