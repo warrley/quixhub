@@ -112,12 +112,17 @@ export interface Material {
 export interface CalendarEvent {
   id: string;
   disciplineId: string;
+  disciplineName?: string;
+  disciplineCode?: string;
+  disciplineAccent?: Discipline['accent'];
   title: string;
   date: string;
   kind: 'prova' | 'entrega' | 'seminario';
   confirmations: number;
   confirmed: boolean;
   linkedMaterialId?: string;
+  linkedMaterialTitle?: string;
+  isOwner?: boolean;
 }
 
 export interface IraEntry {
