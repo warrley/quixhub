@@ -10,15 +10,26 @@ import {
   submitFeedback,
 } from './feedback.service.js';
 
-const submitSchema = z.object({
-  offeringId: z.string().uuid(),
-  materialQuality: z.number().int().min(1).max(5).optional(),
-  examDifficulty: z.number().int().min(1).max(5).optional(),
-  workDifficulty: z.number().int().min(1).max(5).optional(),
-  attendance: z.enum(['sempre', 'as_vezes', 'nao_cobra']).optional(),
-  groupWork: z.enum(['frequente', 'raro', 'nao_tem']).optional(),
-  comment: z.string().max(2000).optional(),
-});
+const submitSchema = z
+  .object({
+    offeringId: z.string().uuid(),
+    materialQuality: z.number().int().min(1).max(5).optional(),
+    examDifficulty: z.number().int().min(1).max(5).optional(),
+    workDifficulty: z.number().int().min(1).max(5).optional(),
+    attendance: z.enum(['sempre', 'as_vezes', 'nao_cobra']).optional(),
+    groupWork: z.enum(['frequente', 'raro', 'nao_tem']).optional(),
+    comment: z.string().max(2000).nullable().optional(),
+  })
+  .refine(
+    (d) =>
+      d.materialQuality !== undefined ||
+      d.examDifficulty !== undefined ||
+      d.workDifficulty !== undefined ||
+      d.attendance !== undefined ||
+      d.groupWork !== undefined ||
+      (typeof d.comment === 'string' && d.comment.trim().length > 0),
+    { message: 'Preencha pelo menos um campo antes de enviar' },
+  );
 
 export const submit: RequestHandler = async (req, res) => {
   const safeData = submitSchema.safeParse(req.body);

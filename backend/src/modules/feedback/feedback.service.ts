@@ -9,7 +9,7 @@ export interface FeedbackInput {
   workDifficulty?: number;
   attendance?: string;
   groupWork?: string;
-  comment?: string;
+  comment?: string | null;
 }
 
 // Irreversible without FEEDBACK_SALT (server-only secret) — this is the only
@@ -22,12 +22,14 @@ function voterHash(userId: string, offeringId: string) {
 
 export async function submitFeedback(userId: string, offeringId: string, input: FeedbackInput) {
   const hash = voterHash(userId, offeringId);
+  const normalized: FeedbackInput =
+    input.comment !== undefined ? { ...input, comment: input.comment?.trim() || null } : input;
   const [row] = await db
     .insert(feedback)
-    .values({ offeringId, voterHash: hash, ...input })
+    .values({ offeringId, voterHash: hash, ...normalized })
     .onConflictDoUpdate({
       target: [feedback.offeringId, feedback.voterHash],
-      set: input,
+      set: normalized,
     })
     .returning();
   return row;
@@ -86,7 +88,9 @@ export async function getComments(offeringId: string) {
     where: and(eq(feedback.offeringId, offeringId), isNotNull(feedback.comment)),
     orderBy: (f, { desc }) => desc(f.createdAt),
   });
-  return rows.map((r) => ({ comment: r.comment as string, createdAt: r.createdAt.toISOString() }));
+  return rows
+    .filter((r) => typeof r.comment === 'string' && r.comment.trim().length > 0)
+    .map((r) => ({ comment: r.comment as string, createdAt: r.createdAt.toISOString() }));
 }
 
 // Aggregates by professor — every offering of this discipline, across

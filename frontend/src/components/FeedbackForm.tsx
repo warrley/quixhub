@@ -19,6 +19,7 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
   const [status, setStatus] = useState<'loading' | 'idle' | 'submitting' | 'deleting' | 'error' | 'unauthenticated'>(
     'loading',
   );
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [hasExisting, setHasExisting] = useState(false);
 
   // Pre-fill with whatever the user already submitted for this offering,
@@ -53,14 +54,34 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
   }, [offeringId]);
 
   function setScale(key: 'materialQuality' | 'examDifficulty' | 'workDifficulty', value: number) {
+    setValidationError(null);
     setValues((v) => ({ ...v, [key]: value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmedComment = values.comment?.trim() ?? '';
+    const hasAnyValue =
+      values.materialQuality !== undefined ||
+      values.examDifficulty !== undefined ||
+      values.workDifficulty !== undefined ||
+      values.attendance !== undefined ||
+      values.groupWork !== undefined ||
+      trimmedComment.length > 0;
+
+    if (!hasAnyValue) {
+      setValidationError('Preencha pelo menos um campo antes de enviar.');
+      return;
+    }
+
+    setValidationError(null);
     setStatus('submitting');
     try {
-      await api.submitFeedback(offeringId, values);
+      const payload: SubmitFeedbackInput = {
+        ...values,
+        comment: values.comment !== undefined ? trimmedComment || null : undefined,
+      };
+      await api.submitFeedback(offeringId, payload);
       onSubmitted();
     } catch (err) {
       setStatus(err instanceof ApiError && err.status === 401 ? 'unauthenticated' : 'error');
@@ -159,6 +180,11 @@ export function FeedbackForm({ offeringId, onSubmitted }: { offeringId: string; 
         onChange={(e) => setValues((v) => ({ ...v, comment: e.target.value }))}
       />
 
+      {validationError && (
+        <p role="alert" className="text-13 text-danger mb-3">
+          {validationError}
+        </p>
+      )}
       {status === 'error' && <p className="text-13 text-danger mb-3">Não foi possível completar a ação. Tente novamente.</p>}
 
       <Button type="submit" block disabled={status === 'submitting' || status === 'deleting'}>

@@ -8,8 +8,14 @@ import path from 'node:path';
 // outside this module knows how materials are stored.
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR ?? './uploads');
 
+function sanitizeFileName(fileName: string) {
+  const base = path.posix.basename(fileName.replace(/\\/g, '/')).trim();
+  const safe = base.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  return safe.slice(0, 120) || 'arquivo';
+}
+
 export function buildObjectKey(disciplineId: string, fileName: string) {
-  return path.posix.join('materials', disciplineId, `${randomUUID()}-${fileName}`);
+  return path.posix.join('materials', disciplineId, `${randomUUID()}-${sanitizeFileName(fileName)}`);
 }
 
 export function resolveStoragePath(storageKey: string) {

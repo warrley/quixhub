@@ -47,6 +47,17 @@ describe('submitFeedback', () => {
     expect(comments).toHaveLength(1);
     expect(comments[0].comment).toBe('first pass');
   });
+
+  it('clears a previous comment when an empty or whitespace comment is submitted', async () => {
+    const discipline = await makeDiscipline();
+    const offering = await makeOffering({ disciplineId: discipline.id });
+
+    await submitFeedback('user-1', offering.id, { materialQuality: 4, comment: 'comentário inicial' });
+    await submitFeedback('user-1', offering.id, { materialQuality: 4, comment: '   ' });
+
+    const comments = await getComments(offering.id);
+    expect(comments).toHaveLength(0);
+  });
 });
 
 describe('getOfferingStats', () => {

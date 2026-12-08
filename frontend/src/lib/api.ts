@@ -79,7 +79,7 @@ export interface SubmitFeedbackInput {
   workDifficulty?: number;
   attendance?: 'sempre' | 'as_vezes' | 'nao_cobra';
   groupWork?: 'frequente' | 'raro' | 'nao_tem';
-  comment?: string;
+  comment?: string | null;
 }
 
 export const api = {

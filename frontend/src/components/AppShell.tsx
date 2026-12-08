@@ -5,15 +5,20 @@ import {
   FolderOpen,
   Home,
   LayoutGrid,
+  LogIn,
+  LogOut,
   MessageSquare,
   Moon,
   Search,
+  ShieldCheck,
   Sun,
   Utensils,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Avatar } from './Avatar';
+import { api, type CurrentUser } from '../lib/api';
 import { useTheme } from '../lib/theme';
 
 const NAV_ITEMS = [
@@ -110,6 +115,35 @@ function HeaderSearch({ pathname }: { pathname: string }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<CurrentUser | null | undefined>(undefined);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .me()
+      .then((u) => {
+        if (!cancelled) setUser(u);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await api.logout();
+      setUser(null);
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <div className="flex min-h-screen">
@@ -133,7 +167,47 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {user?.role === 'admin' && (
+            <Link
+              href="/admin/moderacao"
+              aria-current={isActivePath(pathname, '/admin/moderacao') ? 'page' : undefined}
+              className={`flex items-center gap-3 py-[11px] px-3 rounded-md text-ink-2 font-heading font-semibold text-13-5 no-underline [transition:background-color_0.15s_ease,color_0.15s_ease] hover:bg-surface-sunken hover:text-ink ${isActivePath(pathname, '/admin/moderacao') ? 'bg-accent-tint text-accent-dark font-bold' : ''}`}
+            >
+              <ShieldCheck size={18} strokeWidth={2.25} aria-hidden />
+              Moderação
+            </Link>
+          )}
         </nav>
+
+        <div className="border-t border-line pt-3">
+          {user ? (
+            <div className="flex items-center gap-2.5 p-2 rounded-md">
+              <Avatar name={user.name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="font-heading font-semibold text-13 text-ink truncate">{user.name}</div>
+                <div className="text-11 text-ink-3 truncate">{user.course ?? user.email}</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                aria-label="Sair"
+                title="Sair"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-ink-3 hover:bg-danger-tint hover:text-danger cursor-pointer border-none bg-transparent transition-colors shrink-0"
+              >
+                <LogOut size={16} aria-hidden />
+              </button>
+            </div>
+          ) : user === null ? (
+            <Link
+              href="/login"
+              className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-md border border-line bg-surface-raised text-ink font-heading font-semibold text-13 no-underline [transition:background-color_0.15s_ease,border-color_0.15s_ease] hover:bg-accent-tint hover:text-accent-dark hover:border-accent"
+            >
+              <LogIn size={16} aria-hidden />
+              Entrar
+            </Link>
+          ) : null}
+        </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -145,6 +219,36 @@ export function AppShell({ children }: { children: ReactNode }) {
               <HeaderSearch pathname={pathname} />
             </Suspense>
             <div className="flex items-center gap-2 ml-auto">
+              {user?.role === 'admin' && (
+                <Link
+                  href="/admin/moderacao"
+                  aria-label="Fila de moderação"
+                  title="Moderação"
+                  className={`${ICON_BTN} mid:hidden no-underline`}
+                >
+                  <ShieldCheck size={16} aria-hidden />
+                </Link>
+              )}
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  aria-label="Sair"
+                  title={`Sair (${user.name})`}
+                  className={`${ICON_BTN} mid:hidden`}
+                >
+                  <LogOut size={16} aria-hidden />
+                </button>
+              ) : user === null ? (
+                <Link
+                  href="/login"
+                  className="mid:hidden inline-flex items-center gap-1.5 h-[38px] px-3 rounded-full border border-line bg-surface text-ink-2 font-heading font-semibold text-12-5 no-underline hover:bg-accent-tint hover:text-accent-dark"
+                >
+                  <LogIn size={15} aria-hidden />
+                  Entrar
+                </Link>
+              ) : null}
               <button type="button" className={ICON_BTN} onClick={toggle} aria-label="Alternar tema">
                 {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>

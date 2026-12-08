@@ -63,8 +63,12 @@ export const login: RequestHandler = async (req, res) => {
   res.json({ user: toPublicUser(user) });
 };
 
-export const logout: RequestHandler = (req, res) => {
-  res.clearCookie(AUTH_COOKIE);
+export const logout: RequestHandler = (_req, res) => {
+  res.clearCookie(AUTH_COOKIE, {
+    httpOnly: COOKIE_OPTIONS.httpOnly,
+    sameSite: COOKIE_OPTIONS.sameSite,
+    secure: COOKIE_OPTIONS.secure,
+  });
   res.status(204).end();
 };
 

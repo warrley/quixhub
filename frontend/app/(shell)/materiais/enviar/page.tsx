@@ -66,6 +66,12 @@ function UploadContent() {
       .getDisciplines()
       .then((list) => setDisciplines([...list].sort((a, b) => a.name.localeCompare(b.name))))
       .catch(() => setDisciplines([]));
+    api
+      .me()
+      .then(() => setUnauthenticated(false))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) setUnauthenticated(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -173,6 +179,19 @@ function UploadContent() {
       <h1 className="font-heading font-bold text-22 my-2 mb-1">Enviar material</h1>
       <p className="text-13 text-ink-2 mb-6">Ajude a turma — todo envio passa por uma moderação rápida antes de ficar público.</p>
 
+      {unauthenticated && (
+        <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 mb-5 max-w-[480px]">
+          <Lock size={15} style={{ flexShrink: 0, color: 'var(--color-accent)' }} />
+          <span>
+            Você precisa estar logado para enviar materiais —{' '}
+            <Link href="/login" className="underline font-semibold text-accent-dark">
+              clique aqui pra entrar
+            </Link>
+            .
+          </span>
+        </div>
+      )}
+
       <form className="max-w-[480px]" onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <SelectField
@@ -257,19 +276,6 @@ function UploadContent() {
             Enviar anonimamente
           </label>
         </div>
-
-        {unauthenticated && (
-          <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 mb-4">
-            <Lock size={15} style={{ flexShrink: 0, color: 'var(--color-accent)' }} />
-            <span>
-              Você precisa estar logado para enviar materiais —{' '}
-              <Link href="/login" className="underline font-semibold text-accent-dark">
-                clique aqui pra entrar
-              </Link>
-              .
-            </span>
-          </div>
-        )}
 
         {error && (
           <p role="alert" className="text-13 text-danger mb-4">
