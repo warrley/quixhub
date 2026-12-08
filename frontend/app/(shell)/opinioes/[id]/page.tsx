@@ -1,16 +1,19 @@
 'use client';
 
-import { ArrowLeft, Lock, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Lock, MessageSquare, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { redirect, useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { Dialog } from '@/components/Dialog';
 import { FeedbackForm } from '@/components/FeedbackForm';
+import { MonolithSkyline } from '@/components/QuixadaMotif';
 import { StatBar } from '@/components/StatBar';
 import { Tag } from '@/components/Tag';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { useTour } from '@/lib/tourContext';
 import { Skeleton } from '@/components/Skeleton';
 import type { FeedbackComment, Offering, OfferingStats, OfferingWithDiscipline } from '@/data/types';
 
@@ -29,6 +32,7 @@ const GROUP_WORK_LABEL: Record<string, string> = {
 export default function OfferingDetail() {
   const params = useParams<{ id: string }>();
   const { show } = useToast();
+  const { startPageTour } = useTour();
   const [offering, setOffering] = useState<OfferingWithDiscipline | null | undefined>(undefined);
   const [stats, setStats] = useState<OfferingStats | null>(null);
   const [comments, setComments] = useState<FeedbackComment[]>([]);
@@ -71,45 +75,61 @@ export default function OfferingDetail() {
 
   return (
     <div>
-      <div className="h-[120px] rounded-lg relative flex items-end py-5 px-6 my-2 mb-6 overflow-hidden text-white bg-gradient-brand before:content-[''] before:absolute before:inset-0 before:[background:radial-gradient(120%_160%_at_100%_0%,oklch(100%_0_0_/_18%),transparent_60%)]">
-        <Link href="/opinioes" className="absolute top-4 left-5 text-xs font-semibold text-white/90 no-underline flex items-center gap-1">
-          <ArrowLeft size={13} /> Opiniões
-        </Link>
-        <div>
-          <div className="text-11 font-semibold text-white/80">{offering.discipline.code} · {offering.semester}</div>
-          <h1 className="font-heading font-bold text-xl">{offering.discipline.name}</h1>
-          <div className="text-13 text-white/90">{offering.professor}</div>
+      <div className="min-h-[144px] rounded-xl relative flex flex-col justify-between p-5 sm:p-6 my-2 mb-6 overflow-hidden text-white bg-gradient-monolith shadow-sm">
+        <MonolithSkyline className="absolute right-0 bottom-0 h-[125px] w-[360px] text-white opacity-35" />
+
+        <div className="relative z-[1] flex items-center justify-between gap-3">
+          <Link href="/opinioes" className="text-xs font-semibold text-white/90 no-underline flex items-center gap-1 hover:text-white">
+            <ArrowLeft size={13} aria-hidden="true" /> Opiniões
+          </Link>
+          <button
+            type="button"
+            onClick={() => startPageTour('opinioes-turma')}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/18 hover:bg-white/28 border border-white/25 text-white font-heading font-semibold text-11-5 cursor-pointer transition-colors"
+          >
+            <Sparkles size={12} aria-hidden="true" /> Como usar
+          </button>
+        </div>
+
+        <div className="relative z-[1] mt-4">
+          <div className="text-11 font-semibold text-white/85">
+            {offering.discipline.code} · Semestre {offering.semester}
+          </div>
+          <h1 className="font-heading font-bold text-xl sm:text-2xl mt-0.5">{offering.discipline.name}</h1>
+          <div className="text-13 text-white/90 mt-0.5">{offering.professor}</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 min-[860px]:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div>
-          <div className="flex justify-between items-baseline mb-3">
-            <span className="font-heading font-bold text-12-5">Feedback</span>
-            <span className="text-11 font-semibold text-ink-3">{stats?.totalReviews ?? 0} respostas</span>
-          </div>
+          <Card padding="md" className="mb-6" data-tour="turma-metrics">
+            <div className="flex justify-between items-baseline mb-3">
+              <span className="font-heading font-bold text-14-5 text-ink">Feedback da turma</span>
+              <span className="text-11 font-semibold text-ink-3">{stats?.totalReviews ?? 0} respostas</span>
+            </div>
 
-          {stats && stats.totalReviews > 0 ? (
-            <>
-              <StatBar label="Qualidade do material" value={`${stats.materialQuality.toFixed(1)}/5`} percent={(stats.materialQuality / 5) * 100} tone="var(--color-accent)" />
-              <StatBar label="Nível das provas" value={`${stats.examDifficulty.toFixed(1)}/5`} percent={(stats.examDifficulty / 5) * 100} tone="var(--color-warn)" />
-              <StatBar label="Nível dos trabalhos" value={`${stats.workDifficulty.toFixed(1)}/5`} percent={(stats.workDifficulty / 5) * 100} tone="var(--color-accent-3)" />
-              <div className="flex gap-1.5 mt-3 mb-6 flex-wrap">
-                {stats.attendance && <Tag tone="accent2">{ATTENDANCE_LABEL[stats.attendance] ?? stats.attendance}</Tag>}
-                {stats.groupWork && <Tag tone="accent3">Trabalho em grupo: {GROUP_WORK_LABEL[stats.groupWork] ?? stats.groupWork}</Tag>}
-              </div>
-            </>
-          ) : (
-            <p className="text-13 text-ink-2 mb-6">Nenhuma opinião ainda — seja o primeiro!</p>
-          )}
+            {stats && stats.totalReviews > 0 ? (
+              <>
+                <StatBar label="Qualidade do material" value={`${stats.materialQuality.toFixed(1)}/5`} percent={(stats.materialQuality / 5) * 100} tone="var(--color-accent)" />
+                <StatBar label="Nível das provas" value={`${stats.examDifficulty.toFixed(1)}/5`} percent={(stats.examDifficulty / 5) * 100} tone="var(--color-warn)" />
+                <StatBar label="Nível dos trabalhos" value={`${stats.workDifficulty.toFixed(1)}/5`} percent={(stats.workDifficulty / 5) * 100} tone="var(--color-accent-3)" />
+                <div className="flex gap-1.5 mt-3 flex-wrap">
+                  {stats.attendance && <Tag tone="accent2">{ATTENDANCE_LABEL[stats.attendance] ?? stats.attendance}</Tag>}
+                  {stats.groupWork && <Tag tone="accent3">Trabalho em grupo: {GROUP_WORK_LABEL[stats.groupWork] ?? stats.groupWork}</Tag>}
+                </div>
+              </>
+            ) : (
+              <p className="text-13 text-ink-2">Nenhuma opinião ainda — seja o primeiro a avaliar!</p>
+            )}
+          </Card>
 
           {siblings.length > 0 && (
             <div className="mb-6">
-              <div className="flex justify-between items-baseline mb-1.5">
-                <div className="font-heading font-bold text-12-5">Outros semestres com {offering.professor}</div>
+              <div className="flex justify-between items-baseline mb-2">
+                <div className="font-heading font-bold text-13 text-ink">Outros semestres com {offering.professor}</div>
                 <Link
                   href={`/opinioes/professor/${offering.disciplineId}?professor=${encodeURIComponent(offering.professor)}`}
-                  className="text-11 font-semibold text-accent-dark no-underline whitespace-nowrap"
+                  className="text-11-5 font-semibold text-accent-dark no-underline whitespace-nowrap hover:underline"
                 >
                   Ver geral →
                 </Link>
@@ -124,30 +144,36 @@ export default function OfferingDetail() {
             </div>
           )}
 
-          <div className="font-heading font-bold text-12-5 mb-1.5">Comentários anônimos</div>
-          <div className="flex flex-col gap-2">
-            {comments.length === 0 && <p className="text-13 text-ink-2">Nenhum comentário ainda.</p>}
-            {comments.map((c, i) => (
-              <div key={i} className="border border-line bg-surface rounded-md py-3 px-3.5">
-                <p className="text-13 text-ink leading-[1.5]">{c.comment}</p>
-                <p className="text-11 text-ink-3 mt-1.5">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</p>
-              </div>
-            ))}
+          <div data-tour="turma-comments">
+            <div className="font-heading font-bold text-14-5 text-ink mb-2">Comentários anônimos</div>
+            <div className="flex flex-col gap-2.5">
+              {comments.length === 0 && (
+                <Card padding="md">
+                  <p className="text-13 text-ink-2">Nenhum comentário aprovado ainda para este semestre.</p>
+                </Card>
+              )}
+              {comments.map((c, i) => (
+                <Card key={i} padding="sm">
+                  <p className="text-13 text-ink leading-[1.55]">{c.comment}</p>
+                  <p className="text-11 text-ink-3 mt-1.5">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</p>
+                </Card>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div>
+        <div data-tour="turma-cta">
           <div className="mb-4">
             <Button block onClick={() => setDialogOpen(true)}>
-              <MessageSquare size={16} /> {hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
+              <MessageSquare size={16} aria-hidden="true" /> {hasMyOpinion ? 'Editar minha opinião' : 'Dar minha opinião'}
             </Button>
           </div>
 
-          <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-xs leading-[1.5] text-ink-2">
-            <Lock size={15} style={{ flexShrink: 0, color: 'var(--color-accent)' }} />
+          <div className="flex gap-2.5 bg-accent-tint border border-line rounded-lg py-3.5 px-4 text-xs leading-[1.55] text-ink-2">
+            <Lock size={15} className="shrink-0 mt-0.5 text-accent-dark" aria-hidden="true" />
             <span>
-              Sua identidade é protegida por criptografia. Usamos um hash com chave secreta — nem o administrador
-              do sistema consegue saber quem você é.
+              Sua identidade é protegida por criptografia. Usamos um hash com chave secreta — nem o administrador do
+              sistema consegue saber quem você é. Permitido 1 envio editável por turma.
             </span>
           </div>
         </div>

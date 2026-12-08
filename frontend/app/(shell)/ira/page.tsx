@@ -4,6 +4,7 @@ import { AlertCircle, BarChart3, Check, ChevronDown, ChevronUp, Layers, Pencil, 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Card, CardKicker, CardTitle } from '@/components/Card';
+import { PageHero } from '@/components/PageHero';
 import { Segmented } from '@/components/Segmented';
 import { UploadDropzone } from '@/components/UploadDropzone';
 import { useToast } from '@/components/Toast';
@@ -226,6 +227,7 @@ export default function Ira() {
     } catch {
       // ignore storage errors
     }
+    window.dispatchEvent(new Event('quixhub:privacy-ack'));
   }
 
   function updateIdentity(claimed: CampusStudent | null, showName: boolean, nextName: string | null = studentName) {
@@ -496,26 +498,27 @@ export default function Ira() {
     <div>
       <IraPrivacyModal open={showPrivacyModal} onAccept={acceptPrivacy} />
 
-      <div className="my-2 mb-5 flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="font-heading font-bold text-22 mb-1">Calculadora de IRA</h1>
-          <p className="text-13 text-ink-2">
-            Calculado localmente a partir das disciplinas que você informar — os dados ficam apenas no seu navegador.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowPrivacyModal(true)}
-          className="inline-flex items-center gap-1.5 text-11-5 font-heading font-semibold text-good bg-good-tint px-3 py-1.5 rounded-full cursor-pointer hover:opacity-90 transition-opacity"
-        >
-          <ShieldCheck size={14} aria-hidden />
-          100% no seu navegador
-        </button>
-      </div>
+      <PageHero
+        kicker="Histórico & Simulador Local · UFC Quixadá"
+        title="Calculadora de IRA"
+        subtitle="Calculado localmente a partir das disciplinas que você informar — seus dados nunca saem do navegador."
+        tourPageKey="ira"
+        badge={
+          <button
+            type="button"
+            data-tour="ira-privacy"
+            onClick={() => setShowPrivacyModal(true)}
+            className="inline-flex items-center gap-1.5 h-9 text-11-5 font-heading font-semibold text-good bg-good-tint px-3 rounded-full cursor-pointer hover:opacity-90 transition-opacity"
+          >
+            <ShieldCheck size={14} aria-hidden="true" />
+            100% no seu navegador
+          </button>
+        }
+      />
 
       {ira !== null && (
         <CampusSnapshotContext.Provider value={campusSnapshot}>
-          <Card className="mb-6" padding="md">
+          <Card className="mb-6" padding="md" data-tour="ira-analytics">
             <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
               <div>
                 <CardKicker>Comparativo</CardKicker>
@@ -639,8 +642,15 @@ export default function Ira() {
         </CampusSnapshotContext.Provider>
       )}
 
-      <div className="mb-6">
-        <div className="font-heading font-bold text-sm mb-2">Importar histórico do SIGAA (PDF)</div>
+      <div className="mb-6" data-tour="ira-import">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <div className="font-heading font-bold text-sm">Importar histórico do SIGAA (PDF)</div>
+          {state.entries.length === 0 && (
+            <span className="text-11-5 text-ink-3">
+              No SIGAA: Ensino → Emitir Histórico → Salvar em PDF
+            </span>
+          )}
+        </div>
         <UploadDropzone fileName={parsing ? 'Lendo PDF...' : fileName} onFile={handleFile} accept="application/pdf" />
         {pdfError && (
           <div
@@ -775,7 +785,7 @@ export default function Ira() {
         )}
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6" data-tour="ira-manual">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
           <div>
             <div className="font-heading font-bold text-sm">Minhas disciplinas</div>

@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { SelectField, TextField } from '@/components/Field';
 import { EventChip } from '@/components/EventChip';
+import { PageHero } from '@/components/PageHero';
 import { useCalendar } from '@/lib/calendarStore';
 import { MOCK_TODAY, disciplineById, disciplines } from '@/data/mock';
 
@@ -75,15 +76,17 @@ function CalendarContent() {
 
   return (
     <div>
-      <div className="flex justify-between items-start gap-4 my-2 mb-5 flex-wrap">
-        <div>
-          <h1 className="font-heading font-bold text-22 mb-1">Calendário</h1>
-          <p className="text-13 text-ink-2">Prazos e provas das suas disciplinas acompanhadas.</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>
-          <Plus size={16} /> Adicionar evento
-        </Button>
-      </div>
+      <PageHero
+        kicker="Agenda Colaborativa · UFC Quixadá"
+        title="Calendário"
+        subtitle="Prazos e provas das suas disciplinas acompanhadas."
+        tourPageKey="calendario"
+        actions={
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
+            <Plus size={15} aria-hidden="true" /> Adicionar evento
+          </Button>
+        }
+      />
 
       <div className="flex items-center gap-2.5 mb-4">
         <button

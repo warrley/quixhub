@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '@/components/Button';
 import { SelectField, TextField } from '@/components/Field';
+import { PageHero } from '@/components/PageHero';
 import { useToast } from '@/components/Toast';
 import { disciplines } from '@/data/mock';
 import type { FluxogramaEdge, FluxogramaNode } from '@/data/types';
@@ -162,13 +163,17 @@ function FluxogramaCanvas() {
 
   return (
     <div>
-      <div className="flex justify-between items-start gap-4 my-2 mb-4 flex-wrap">
-        <div>
-          <h1 className="font-heading font-bold text-22 mb-1">Fluxograma</h1>
-          <p className="text-13 text-ink-2">Monte sua trilha de disciplinas e conecte pré-requisitos. Salvo apenas no seu navegador.</p>
-        </div>
-        <Button onClick={handleSave}>Salvar</Button>
-      </div>
+      <PageHero
+        kicker="Trilha Interativa · UFC Quixadá"
+        title="Fluxograma"
+        subtitle="Monte sua trilha de disciplinas e conecte pré-requisitos. Salvo apenas no seu navegador."
+        tourPageKey="fluxograma"
+        actions={
+          <Button size="sm" onClick={handleSave}>
+            Salvar
+          </Button>
+        }
+      />
 
       <div className="flex gap-3 items-end flex-wrap mb-4">
         <div className="min-w-[220px]">

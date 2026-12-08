@@ -17,15 +17,26 @@
   background: var(--gradient-cta);
 }
 
+@utility bg-gradient-monolith {
+  background: var(--gradient-monolith);
+}
+
+@utility bg-gradient-sertao {
+  background: var(--gradient-sertao);
+}
+
 @utility shadow-btn-primary {
   box-shadow: var(--shadow-btn-primary);
 }
 
 @utility bg-dot-grid {
-  background-image: radial-gradient(oklch(53% 0.2 264 / 5%) 1px, transparent 1px),
-    radial-gradient(oklch(78% 0.16 78 / 8%) 1px, transparent 1px);
-  background-size: 28px 28px, 28px 28px;
-  background-position: 0 0, 14px 14px;
+  background-image:
+    radial-gradient(90% 55% at 12% 0%, oklch(54% 0.23 262 / 7%), transparent 60%),
+    radial-gradient(75% 50% at 92% 0%, oklch(76% 0.18 72 / 9%), transparent 58%),
+    radial-gradient(oklch(54% 0.23 262 / 7%) 1px, transparent 1px),
+    radial-gradient(oklch(76% 0.18 72 / 10%) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+  background-position: 0 0, 0 0, 0 0, 14px 14px;
 }
 
 @keyframes fadeIn {
@@ -56,6 +67,27 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes pulseRing {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 6px oklch(53% 0.2 264 / 22%);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--color-accent-2), 0 0 0 10px oklch(78% 0.16 78 / 28%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

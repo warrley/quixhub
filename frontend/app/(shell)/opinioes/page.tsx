@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Clock3, Lock, MessageSquare, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock3, Lock, MessageSquare, Search, X, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { MiniBars } from '@/components/MiniBars';
+import { PageHero } from '@/components/PageHero';
 import { CardSkeleton, RowSkeleton } from '@/components/Skeleton';
 import { Tag, TagButton } from '@/components/Tag';
 import { ACCENT_VAR } from '@/lib/accent';
@@ -183,12 +184,19 @@ function OpinioesContent() {
 
   return (
     <div>
-      <div className="my-2 mb-4">
-        <h1 className="font-heading font-bold text-22 mb-1">Opiniões</h1>
-        <p className="text-13 text-ink-2">Como é a disciplina com cada professor — estruturado e anônimo.</p>
-      </div>
+      <PageHero
+        kicker="Avaliação Ética & Anônima"
+        title="Opiniões de turmas"
+        subtitle="Como é a disciplina com cada professor — estruturado, construtivo e protegido por criptografia."
+        badge={
+          <Tag tone="accent" icon={<Lock size={12} aria-hidden="true" />}>
+            Hash SHA-256
+          </Tag>
+        }
+        tourPageKey="opinioes"
+      />
 
-      <div className="flex gap-2 flex-wrap mb-5" role="tablist" aria-label="Seções de opiniões">
+      <div data-tour="opinioes-tabs" className="flex gap-2 flex-wrap mb-5" role="tablist" aria-label="Seções de opiniões">
         <TagButton tone={tab === 'explore' ? 'selected' : 'outline'} onClick={() => setTab('explore')}>
           Explorar turmas
         </TagButton>
@@ -201,37 +209,50 @@ function OpinioesContent() {
         <MyOpinionsPanel state={myState} onExplore={() => setTab('explore')} />
       ) : (
         <>
-          <div className="flex gap-2.5 mb-6 flex-wrap">
-            <div className="flex-1 min-w-[220px] flex items-center gap-2.5 border border-line bg-surface rounded-md py-11px px-15px text-ink-3">
-              <Search size={16} />
+          <div data-tour="opinioes-search" className="flex gap-2.5 mb-6 flex-wrap">
+            <div className="flex-1 min-w-[220px] flex items-center gap-2.5 border border-line bg-surface rounded-md py-11px px-15px text-ink-3 focus-within:border-accent">
+              <Search size={16} aria-hidden="true" />
               <input
-                placeholder="Buscar disciplina ou professor..."
+                placeholder="Buscar disciplina, código ou professor..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="border-none outline-none bg-transparent flex-1 font-body text-13-5 text-ink"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Limpar busca"
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-full text-ink-3 hover:bg-surface-sunken hover:text-ink cursor-pointer border-none bg-transparent"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
           {showSkeleton && <SkeletonGrid />}
 
           {!showSkeleton && groups.length === 0 && (
-            <div className="flex flex-col items-center text-center py-14 gap-3">
-              <MessageSquare size={32} className="text-ink-3" />
-              <p className="text-13-5 text-ink-2">Nenhuma opinião ainda — seja o primeiro!</p>
-            </div>
+            <EmptyState
+              icon={<MessageSquare size={26} />}
+              title="Nenhuma opinião ainda"
+              description="Nenhuma turma encontrada para essa busca — limpe o filtro ou explore outras disciplinas."
+            />
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {!showSkeleton &&
-              sortedGroups.map((group) => {
+          {!showSkeleton && sortedGroups.length > 0 && (
+            <div data-tour="opinioes-list" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {sortedGroups.map((group) => {
                 const stats = statsByDiscipline[group.disciplineId] ?? [];
                 const statsByProfessor = new Map(stats.map((s) => [s.professor, s]));
                 return (
                   <Card key={group.disciplineId} padding="md" accent={ACCENT_VAR[group.disciplineAccent]}>
-                    <div className="flex justify-between items-baseline mb-3">
-                      <div className="font-heading font-bold text-14-5">{group.disciplineName}</div>
-                      <div className="text-10-5 font-semibold text-ink-3">{group.disciplineCode}</div>
+                    <div className="flex justify-between items-baseline gap-2 mb-3">
+                      <div className="font-heading font-bold text-14-5 text-ink">{group.disciplineName}</div>
+                      <span className="font-mono text-10-5 font-semibold text-ink-3 bg-surface-sunken border border-line px-2 py-0.5 rounded-full shrink-0">
+                        {group.disciplineCode}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-2">
                       {group.professors.map((p) => {
@@ -240,12 +261,14 @@ function OpinioesContent() {
                         return (
                           <div
                             key={p.professor}
-                            className="border border-line rounded-md py-2.5 px-3 [transition:box-shadow_0.18s_ease,border-color_0.18s_ease,transform_0.18s_ease] hover:shadow-md hover:border-line-strong hover:-translate-y-0.5"
+                            className="border border-line rounded-md py-2.5 px-3 bg-surface/60 [transition:box-shadow_0.18s_ease,border-color_0.18s_ease,transform_0.18s_ease] hover:shadow-md hover:border-line-strong hover:-translate-y-0.5"
                           >
                             <Link href={generalHref} className="block no-underline text-inherit cursor-pointer">
                               <div className="flex items-center justify-between gap-2.5">
-                                <div className="font-semibold text-13">{p.professor}</div>
-                                <Tag tone="neutral">{s ? `${s.stats.totalReviews} opiniões` : 'Sem opiniões ainda'}</Tag>
+                                <div className="font-semibold text-13 text-ink">{p.professor}</div>
+                                <Tag tone={s ? 'accent' : 'neutral'}>
+                                  {s ? `${s.stats.totalReviews} opiniões` : 'Sem opiniões ainda'}
+                                </Tag>
                               </div>
                               {s && (
                                 <div className="mt-2.5">
@@ -257,8 +280,8 @@ function OpinioesContent() {
                             {p.semesters.length > 0 && (
                               <div className="flex gap-1.5 flex-wrap mt-2 pt-2 border-t border-line">
                                 {p.semesters.map((sem) => (
-                                  <Link key={sem.offeringId} href={`/opinioes/${sem.offeringId}`}>
-                                    <Tag tone="outline">{sem.semester}</Tag>
+                                  <Link key={sem.offeringId} href={`/opinioes/${sem.offeringId}`} className="no-underline">
+                                    <TagButton tone="outline">{sem.semester}</TagButton>
                                   </Link>
                                 ))}
                               </div>
@@ -270,7 +293,8 @@ function OpinioesContent() {
                   </Card>
                 );
               })}
-          </div>
+            </div>
+          )}
         </>
       )}
     </div>

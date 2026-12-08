@@ -1,13 +1,15 @@
 'use client';
 
-import { CheckCircle2, Clock3, Lock } from 'lucide-react';
+import { CheckCircle2, Clock3, Lock, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { SelectField, TextareaField, TextField } from '@/components/Field';
 import { LocalFilePreview } from '@/components/MaterialPreview';
 import { ModerationBadge } from '@/components/ModerationBadge';
+import { PageHero } from '@/components/PageHero';
 import { Skeleton } from '@/components/Skeleton';
 import { UploadDropzone } from '@/components/UploadDropzone';
 import type { Discipline, Material, MaterialType } from '@/data/types';
@@ -195,14 +197,16 @@ function UploadContent() {
 
   return (
     <div>
-      <h1 className="font-heading font-bold text-22 my-2 mb-1">Enviar material</h1>
-      <p className="text-13 text-ink-2 mb-6">
-        Ajude a turma — nossa IA analisa o arquivo para publicar na hora ou encaminhar para revisão.
-      </p>
+      <PageHero
+        kicker="Contribua com a Turma · UFC Quixadá"
+        title="Enviar material"
+        subtitle="Nossa IA analisa a compatibilidade com a disciplina para publicar na hora. Fotos e PDFs pesados são comprimidos automaticamente."
+        tourPageKey="materiais-enviar"
+      />
 
       {unauthenticated && (
-        <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 mb-5 max-w-[480px]">
-          <Lock size={15} style={{ flexShrink: 0, color: 'var(--color-accent)' }} />
+        <div className="flex gap-2 bg-accent-tint border border-line rounded-md py-3 px-3.5 text-13 leading-[1.5] text-ink-2 mb-5 max-w-[540px]">
+          <Lock size={15} className="shrink-0 mt-0.5 text-accent-dark" aria-hidden="true" />
           <span>
             Você precisa estar logado para enviar materiais —{' '}
             <Link href="/login" className="underline font-semibold text-accent-dark">
@@ -213,103 +217,118 @@ function UploadContent() {
         </div>
       )}
 
-      <form className="max-w-[480px]" onSubmit={handleSubmit} noValidate>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <SelectField
-            label="Disciplina"
-            name="disciplineId"
-            value={disciplineId}
-            onChange={(e) => {
-              setDisciplineId(e.target.value);
-              if (error) setError(null);
-            }}
-            required
-          >
-            <option value="" disabled>
-              {disciplines === null ? 'Carregando...' : 'Selecione'}
-            </option>
-            {disciplineList.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.code})
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Tipo"
-            name="type"
-            value={type}
-            onChange={(e) => {
-              setType(e.target.value as MaterialType);
-              if (error) setError(null);
-            }}
-            required
-          >
-            <option value="" disabled>
-              Selecione
-            </option>
-            <option value="prova">Prova anterior</option>
-            <option value="resumo">Resumo</option>
-            <option value="codigo">Código</option>
-            <option value="trabalho">Trabalho</option>
-          </SelectField>
-        </div>
+      <Card padding="md" className="max-w-[540px]">
+        <form onSubmit={handleSubmit} noValidate>
+          <div data-tour="upload-metadata">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <SelectField
+                label="Disciplina"
+                name="disciplineId"
+                value={disciplineId}
+                onChange={(e) => {
+                  setDisciplineId(e.target.value);
+                  if (error) setError(null);
+                }}
+                required
+              >
+                <option value="" disabled>
+                  {disciplines === null ? 'Carregando...' : 'Selecione'}
+                </option>
+                {disciplineList.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.code})
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Tipo"
+                name="type"
+                value={type}
+                onChange={(e) => {
+                  setType(e.target.value as MaterialType);
+                  if (error) setError(null);
+                }}
+                required
+              >
+                <option value="" disabled>
+                  Selecione
+                </option>
+                <option value="prova">Prova anterior</option>
+                <option value="resumo">Resumo</option>
+                <option value="codigo">Código</option>
+                <option value="trabalho">Trabalho</option>
+              </SelectField>
+            </div>
 
-        <TextField
-          label="Título"
-          name="title"
-          placeholder="Ex: Prova 1 — 2025.2"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            if (error) setError(null);
-          }}
-          required
-        />
+            <TextField
+              label="Título"
+              name="title"
+              placeholder="Ex: Prova 1 — 2025.2"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (error) setError(null);
+              }}
+              required
+            />
+          </div>
 
-        <div className="mb-4">
-          <UploadDropzone
-            fileName={file?.name}
-            onFile={handleSelectFile}
-            accept={ACCEPTED_TYPES}
-            hint="PDF, ZIP, imagens ou código · até 25MB"
-          />
-        </div>
+          <div data-tour="upload-dropzone">
+            <div className="mb-4">
+              <UploadDropzone
+                fileName={file?.name}
+                onFile={handleSelectFile}
+                accept={ACCEPTED_TYPES}
+                hint="PDF, ZIP, imagens ou código · até 25MB (otimização automática)"
+              />
+            </div>
 
-        {file && <LocalFilePreview file={file} />}
+            {file && <LocalFilePreview file={file} />}
+          </div>
 
-        <TextareaField
-          label="Nota (opcional)"
-          name="note"
-          placeholder="Algum contexto sobre o material?"
-          rows={3}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+          <div data-tour="upload-privacy">
+            <TextareaField
+              label="Nota (opcional)"
+              name="note"
+              placeholder="Algum contexto sobre o material?"
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
 
-        <div className="flex items-center gap-2.5 mb-5">
-          <input
-            id={anonId}
-            name="anonymous"
-            type="checkbox"
-            checked={anonymous}
-            onChange={(e) => setAnonymous(e.target.checked)}
-            className="w-4 h-4 accent-[var(--color-accent)] cursor-pointer"
-          />
-          <label htmlFor={anonId} className="text-13 text-ink-2 cursor-pointer">
-            Enviar anonimamente
-          </label>
-        </div>
+            <div className="flex items-center gap-2.5 mb-4">
+              <input
+                id={anonId}
+                name="anonymous"
+                type="checkbox"
+                checked={anonymous}
+                onChange={(e) => setAnonymous(e.target.checked)}
+                className="w-4 h-4 accent-[var(--color-accent)] cursor-pointer"
+              />
+              <label htmlFor={anonId} className="text-13 text-ink-2 cursor-pointer">
+                Enviar anonimamente
+              </label>
+            </div>
 
-        {error && (
-          <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-4 leading-[1.45]">
-            {error}
-          </p>
-        )}
+            <div className="flex items-start gap-2 text-12 text-ink-2 bg-surface-sunken border border-line rounded-md py-2.5 px-3 mb-5">
+              <ShieldCheck size={15} className="text-good shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                Materiais compatíveis são publicados na hora; arquivos fora do tema ou com dados pessoais são bloqueados.
+              </span>
+            </div>
+          </div>
 
-        <Button type="submit" block disabled={submitting}>
-          {submitting ? 'Analisando e enviando...' : 'Enviar material'}
-        </Button>
-      </form>
+          {error && (
+            <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-4 leading-[1.45]">
+              {error}
+            </p>
+          )}
+
+          <Button type="submit" block disabled={submitting}>
+            {submitting ? 'Analisando e enviando...' : 'Enviar material'}
+          </Button>
+        </form>
+      </Card>
     </div>
   );
 }

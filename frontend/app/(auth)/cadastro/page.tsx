@@ -85,13 +85,20 @@ export default function Register() {
           <option>Design Digital</option>
           <option>Inteligência Artificial</option>
         </SelectField>
-        {error && <p className="text-13 text-danger mb-4">{error}</p>}
+        {error && (
+          <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-4">
+            {error}
+          </p>
+        )}
         <Button type="submit" block disabled={submitting}>
           {submitting ? 'Criando...' : 'Criar conta'}
         </Button>
       </form>
       <p className="text-center mt-5 text-13 text-ink-2">
-        Já tem conta? <Link href="/login" className="font-semibold no-underline">Entrar</Link>
+        Já tem conta?{' '}
+        <Link href="/login" className="font-semibold text-accent-dark no-underline hover:underline">
+          Entrar
+        </Link>
       </p>
     </>
   );

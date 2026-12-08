@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { MealCard } from '@/components/menu/MealCard';
+import { PageHero } from '@/components/PageHero';
 import { Skeleton } from '@/components/Skeleton';
 import { TagButton } from '@/components/Tag';
 import type { WeekMenu } from '@/data/types';
@@ -93,12 +94,30 @@ export default function Cardapio() {
 
   return (
     <div>
-      <div className="my-2 mb-5">
-        <h1 className="font-heading font-bold text-22 mb-1">Cardápio do RU</h1>
-        <p className="text-13 text-ink-2">{week?.restaurant.name ?? 'Restaurante Universitário de Quixadá'}</p>
-      </div>
+      <PageHero
+        kicker="Restaurante Universitário · Cedro"
+        title="Cardápio do RU"
+        subtitle={week?.restaurant.name ?? 'Restaurante Universitário de Quixadá — almoço e jantar da semana.'}
+        tourPageKey="cardapio"
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            {CARD_LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-line bg-surface/90 text-ink-2 font-heading font-semibold text-12 no-underline hover:bg-accent-tint hover:text-accent-dark hover:border-accent transition-colors"
+              >
+                {l.label === 'Consultar saldo do cartão' ? 'Saldo do cartão' : 'Inserir créditos'}
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        }
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div data-tour="cardapio-controls" className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
@@ -107,7 +126,7 @@ export default function Cardapio() {
             disabled={loading || !week?.prevWeek}
             onClick={() => week?.prevWeek && setRequestedWeek(week.prevWeek)}
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={16} aria-hidden="true" />
           </Button>
           <div className="font-heading font-semibold text-14-5 min-w-[150px] text-center">
             {week ? `Semana de ${formatWeekRange(week.weekStart, week.weekEnd)}` : <Skeleton className="h-4 w-[150px]" />}
@@ -119,7 +138,7 @@ export default function Cardapio() {
             disabled={loading || !week?.nextWeek}
             onClick={() => week?.nextWeek && setRequestedWeek(week.nextWeek)}
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={16} aria-hidden="true" />
           </Button>
           {week && homeWeek && week.weekStart !== homeWeek && (
             <Button variant="ghost" size="sm" onClick={() => setRequestedWeek(undefined)}>
@@ -128,7 +147,7 @@ export default function Cardapio() {
           )}
         </div>
 
-        <div className="flex items-center gap-2" role="group" aria-label="Evitar alérgenos">
+        <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Evitar alérgenos">
           <span className="text-12-5 text-ink-3">Evitar:</span>
           {KNOWN_ALLERGENS.map((a) => {
             const Icon = ALLERGEN_ICON[a];
@@ -138,7 +157,7 @@ export default function Cardapio() {
                 key={a}
                 tone={active ? 'selected' : 'outline'}
                 aria-pressed={active}
-                icon={<Icon size={13} aria-hidden />}
+                icon={<Icon size={13} aria-hidden="true" />}
                 onClick={() => toggleAvoided(a)}
               >
                 {allergenLabel(a)}
@@ -161,7 +180,7 @@ export default function Cardapio() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-5 gap-2 mb-5" role="group" aria-label="Dia da semana">
+          <div data-tour="cardapio-days" className="grid grid-cols-5 gap-2 mb-5" role="group" aria-label="Dia da semana">
             {week && !loading
               ? week.days.map((d) => {
                   const active = d.date === selectedDate;
@@ -173,7 +192,7 @@ export default function Cardapio() {
                       aria-pressed={active}
                       aria-label={`${weekdayShort(d.date)} ${formatDayMonth(d.date)}${isToday ? ' (hoje)' : ''}`}
                       onClick={() => setSelectedDate(d.date)}
-                      className={`relative flex flex-col items-center gap-0.5 rounded-md border py-2.5 cursor-pointer font-heading [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-accent-tint)] ${
+                      className={`relative flex flex-col items-center gap-0.5 rounded-lg border py-2.5 cursor-pointer font-heading [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,transform_0.12s_ease] hover:-translate-y-px focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-accent-tint)] ${
                         active
                           ? 'bg-accent border-transparent text-ink-inverse shadow-sm'
                           : 'bg-surface-raised border-line text-ink hover:border-line-strong'
@@ -183,59 +202,67 @@ export default function Cardapio() {
                       <span className={`text-11-5 font-semibold ${active ? '' : 'text-ink-3'}`}>{formatDayMonth(d.date)}</span>
                       {isToday && (
                         <span
-                          className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${active ? 'bg-ink-inverse' : 'bg-accent'}`}
-                          aria-hidden
-                        />
+                          className={`mt-0.5 text-10 font-bold uppercase tracking-[0.04em] px-1.5 py-px rounded-full ${
+                            active ? 'bg-white/20 text-white' : 'bg-accent-tint text-accent-dark'
+                          }`}
+                        >
+                          Hoje
+                        </span>
                       )}
                     </button>
                   );
                 })
-              : Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[58px] rounded-md" />)}
+              : Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[66px] rounded-lg" />)}
           </div>
 
-          {(loading || !selectedDay) && (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {[0, 1].map((i) => (
-                <div key={i} className="border border-line rounded-lg p-5 flex flex-col gap-3">
-                  <Skeleton className="h-5 w-1/3" />
-                  {Array.from({ length: 6 }).map((_, j) => (
-                    <Skeleton key={j} className="h-3.5 w-full" />
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
+          <div data-tour="cardapio-meals">
+            {(loading || !selectedDay) && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {[0, 1].map((i) => (
+                  <div key={i} className="border border-line rounded-lg p-5 flex flex-col gap-3">
+                    <Skeleton className="h-5 w-1/3" />
+                    {Array.from({ length: 6 }).map((_, j) => (
+                      <Skeleton key={j} className="h-3.5 w-full" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
 
-          {!loading && selectedDay?.status === 'published' && (
-            <div className={`grid gap-4 ${selectedDay.meals.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-              {selectedDay.meals.map((meal) => (
-                <MealCard key={meal.kind} meal={meal} avoided={avoided} />
-              ))}
-            </div>
-          )}
+            {!loading && selectedDay?.status === 'published' && (
+              <div className={`grid gap-4 ${selectedDay.meals.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+                {selectedDay.meals.map((meal) => (
+                  <MealCard key={meal.kind} meal={meal} avoided={avoided} />
+                ))}
+              </div>
+            )}
 
-          {!loading && selectedDay?.status === 'not_published' && (
-            <EmptyState
-              icon={<UtensilsCrossed size={26} />}
-              title="Cardápio não publicado"
-              description="O RU ainda não publicou o cardápio deste dia, ou não haverá expediente."
-            />
-          )}
+            {!loading && selectedDay?.status === 'not_published' && (
+              <EmptyState
+                icon={<UtensilsCrossed size={26} />}
+                title="Cardápio não publicado"
+                description="O RU ainda não publicou o cardápio deste dia, ou não haverá expediente."
+              />
+            )}
 
-          {!loading && selectedDay?.status === 'error' && (
-            <EmptyState
-              icon={<CloudOff size={26} />}
-              title="Site do RU indisponível"
-              description="O site da UFC não respondeu para este dia. Tente de novo em alguns minutos ou veja direto na fonte."
-              action={<ExternalAnchor href={selectedDay.sourceUrl}>Abrir no site da UFC</ExternalAnchor>}
-            />
-          )}
+            {!loading && selectedDay?.status === 'error' && (
+              <EmptyState
+                icon={<CloudOff size={26} />}
+                title="Site do RU indisponível"
+                description="O site da UFC não respondeu para este dia. Tente de novo em alguns minutos ou veja direto na fonte."
+                action={<ExternalAnchor href={selectedDay.sourceUrl}>Abrir no site da UFC</ExternalAnchor>}
+              />
+            )}
+          </div>
         </>
       )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-8 pt-4 border-t border-line">
         <span className="text-12-5 text-ink-3">
-          Fonte: <ExternalAnchor href={selectedDay?.sourceUrl ?? week?.restaurant.url ?? 'https://ufc2012.ufc.br/restaurante'}>site do RU da UFC</ExternalAnchor>
+          Fonte:{' '}
+          <ExternalAnchor href={selectedDay?.sourceUrl ?? week?.restaurant.url ?? 'https://ufc2012.ufc.br/restaurante'}>
+            site do RU da UFC
+          </ExternalAnchor>
         </span>
         {CARD_LINKS.map((l) => (
           <ExternalAnchor key={l.href} href={l.href}>
