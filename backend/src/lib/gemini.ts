@@ -7,8 +7,8 @@ export type GeminiPart =
 
 export class GeminiUnavailableError extends Error {}
 
-const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
-const DEFAULT_TIMEOUT_MS = 8_000;
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_TIMEOUT_MS = 12_000;
 
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -51,9 +51,10 @@ export async function callGeminiJson(options: {
   }
 
   const payload = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
   };
-  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts = payload.candidates?.[0]?.content?.parts ?? [];
+  const rawText = parts.find((p) => typeof p.text === 'string' && !p.thought)?.text;
   if (!rawText) {
     throw new GeminiUnavailableError('Gemini API returned empty content');
   }
