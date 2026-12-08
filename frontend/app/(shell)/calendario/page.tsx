@@ -327,97 +327,99 @@ export default function Calendar() {
             </div>
           )}
 
-          <div data-tour="calendario-grid" className="grid grid-cols-7 gap-1.5 mb-7">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="text-center text-10-5 font-bold text-ink-3 pb-1 uppercase">
-                {w}
-              </div>
-            ))}
-            {days.map(({ date, inMonth }) => {
-              const iso = toLocalIso(date);
-              const dayEvents = inMonth ? (eventsByDate.get(iso) ?? []) : [];
-              const isSelected = selectedDay === iso;
-              const isToday = iso === todayIso;
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  disabled={!inMonth}
-                  onClick={() => setSelectedDay(isSelected ? null : iso)}
-                  className={`aspect-square rounded-md border p-1.5 flex flex-col items-start justify-between text-left min-h-[54px] sm:min-h-[68px] [transition:border-color_0.15s_ease,background-color_0.15s_ease] ${
-                    !inMonth
-                      ? 'border-line/50 bg-surface-sunken/40 opacity-35 cursor-default'
-                      : isSelected
-                        ? 'border-accent bg-accent-tint shadow-xs cursor-pointer'
-                        : isToday
-                          ? 'border-accent bg-surface-raised shadow-[0_0_0_1px_var(--color-accent)] cursor-pointer'
-                          : 'border-line bg-surface-raised hover:border-line-strong cursor-pointer'
-                  }`}
-                >
-                  <span
-                    className={`text-11 font-bold tabular-nums ${
-                      isToday ? 'text-accent-dark' : 'text-ink-2'
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6 items-start">
+            <div data-tour="calendario-grid" className="grid grid-cols-7 gap-1.5">
+              {WEEKDAYS.map((w) => (
+                <div key={w} className="text-center text-10-5 font-bold text-ink-3 pb-1 uppercase">
+                  {w}
+                </div>
+              ))}
+              {days.map(({ date, inMonth }) => {
+                const iso = toLocalIso(date);
+                const dayEvents = inMonth ? (eventsByDate.get(iso) ?? []) : [];
+                const isSelected = selectedDay === iso;
+                const isToday = iso === todayIso;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    disabled={!inMonth}
+                    onClick={() => setSelectedDay(isSelected ? null : iso)}
+                    className={`aspect-square rounded-md border p-1.5 flex flex-col items-start justify-between text-left min-h-[54px] sm:min-h-[64px] [transition:border-color_0.15s_ease,background-color_0.15s_ease] ${
+                      !inMonth
+                        ? 'border-line/50 bg-surface-sunken/40 opacity-35 cursor-default'
+                        : isSelected
+                          ? 'border-accent bg-accent-tint shadow-xs cursor-pointer'
+                          : isToday
+                            ? 'border-accent bg-surface-raised shadow-[0_0_0_1px_var(--color-accent)] cursor-pointer'
+                            : 'border-line bg-surface-raised hover:border-line-strong cursor-pointer'
                     }`}
                   >
-                    {date.getDate()}
-                  </span>
-                  <div className="flex gap-1 flex-wrap w-full">
-                    {dayEvents.slice(0, 4).map((ev) => {
-                      const d = disciplineMap.get(ev.disciplineId);
-                      return (
-                        <span
-                          key={ev.id}
-                          title={ev.title}
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ background: d ? DISCIPLINE_DOT[d.accent] : 'var(--color-accent)' }}
-                        />
-                      );
-                    })}
-                    {dayEvents.length > 4 && (
-                      <span className="text-10 font-bold text-ink-3 leading-none">+{dayEvents.length - 4}</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div data-tour="calendario-events">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="font-heading font-bold text-15 text-ink">
-                {selectedDay
-                  ? `Eventos em ${new Date(`${selectedDay}T00:00:00`).toLocaleDateString('pt-BR')}`
-                  : `Eventos em ${monthLabel}`}
-              </h2>
-              {selectedDay && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>
-                  Ver mês todo
-                </Button>
-              )}
+                    <span
+                      className={`text-11 font-bold tabular-nums ${
+                        isToday ? 'text-accent-dark' : 'text-ink-2'
+                      }`}
+                    >
+                      {date.getDate()}
+                    </span>
+                    <div className="flex gap-1 flex-wrap w-full">
+                      {dayEvents.slice(0, 4).map((ev) => {
+                        const d = disciplineMap.get(ev.disciplineId);
+                        return (
+                          <span
+                            key={ev.id}
+                            title={ev.title}
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ background: d ? DISCIPLINE_DOT[d.accent] : 'var(--color-accent)' }}
+                          />
+                        );
+                      })}
+                      {dayEvents.length > 4 && (
+                        <span className="text-10 font-bold text-ink-3 leading-none">+{dayEvents.length - 4}</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            {events === null ? (
-              <div className="flex flex-col gap-2.5">
-                <RowSkeleton />
-                <RowSkeleton />
+            <div data-tour="calendario-events" className="lg:sticky lg:top-6">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="font-heading font-bold text-15 text-ink">
+                  {selectedDay
+                    ? `Eventos em ${new Date(`${selectedDay}T00:00:00`).toLocaleDateString('pt-BR')}`
+                    : `Eventos em ${monthLabel}`}
+                </h2>
+                {selectedDay && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>
+                    Ver mês todo
+                  </Button>
+                )}
               </div>
-            ) : displayedEvents.length === 0 ? (
-              <Card padding="md" className="flex items-center justify-between flex-wrap gap-3">
-                <div className="flex items-center gap-2.5 text-13 text-ink-2">
-                  <CalendarDays size={18} className="text-ink-3 shrink-0" aria-hidden="true" />
-                  <span>Nenhum evento marcado para esse período.</span>
+
+              {events === null ? (
+                <div className="flex flex-col gap-2.5">
+                  <RowSkeleton />
+                  <RowSkeleton />
                 </div>
-                <Button type="button" variant="secondary" size="sm" onClick={openCreateDialog}>
-                  <Plus size={14} aria-hidden="true" /> Marcar primeiro evento
-                </Button>
-              </Card>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                {displayedEvents.map((event) => (
-                  <EventChip key={event.id} event={event} discipline={disciplineMap.get(event.disciplineId)} />
-                ))}
-              </div>
-            )}
+              ) : displayedEvents.length === 0 ? (
+                <Card padding="md" className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center gap-2.5 text-13 text-ink-2">
+                    <CalendarDays size={18} className="text-ink-3 shrink-0" aria-hidden="true" />
+                    <span>Nenhum evento marcado para esse período.</span>
+                  </div>
+                  <Button type="button" variant="secondary" size="sm" onClick={openCreateDialog}>
+                    <Plus size={14} aria-hidden="true" /> Marcar primeiro evento
+                  </Button>
+                </Card>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {displayedEvents.map((event) => (
+                    <EventChip key={event.id} event={event} discipline={disciplineMap.get(event.disciplineId)} />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </>
       )}
