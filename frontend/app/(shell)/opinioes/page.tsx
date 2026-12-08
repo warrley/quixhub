@@ -194,7 +194,7 @@ function OpinioesContent() {
                           </div>
                         )}
                       </Link>
-                      {p.semesters.length > 1 && (
+                      {p.semesters.length > 0 && (
                         <div className="flex gap-1.5 flex-wrap mt-2 pt-2 border-t border-line">
                           {p.semesters.map((sem) => (
                             <Link key={sem.offeringId} href={`/opinioes/${sem.offeringId}`}>
