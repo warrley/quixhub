@@ -110,20 +110,18 @@ export default function Calendar() {
     () => disciplines.filter((d) => trackedIds.has(d.id)),
     [disciplines, trackedIds],
   );
-  const otherDisciplines = useMemo(
-    () => disciplines.filter((d) => !trackedIds.has(d.id)),
-    [disciplines, trackedIds],
-  );
 
-  // Pick a sensible default discipline when opening the modal.
+  // Pick a sensible default tracked discipline when opening the modal.
   function openCreateDialog() {
     setFormError(null);
     setNeedsLogin(false);
     const defaultDisc =
-      selectedDisciplineId ?? trackedDisciplines[0]?.id ?? disciplines[0]?.id ?? '';
+      (selectedDisciplineId && trackedIds.has(selectedDisciplineId) ? selectedDisciplineId : null) ??
+      trackedDisciplines[0]?.id ??
+      '';
     setForm((cur) => ({
       ...cur,
-      disciplineId: cur.disciplineId || defaultDisc,
+      disciplineId: trackedIds.has(cur.disciplineId) ? cur.disciplineId : defaultDisc,
       date: selectedDay ?? todayIso,
     }));
     setDialogOpen(true);
@@ -187,8 +185,8 @@ export default function Calendar() {
       setFormError('Informe um título para o evento.');
       return;
     }
-    if (!form.disciplineId) {
-      setFormError('Selecione uma disciplina.');
+    if (!form.disciplineId || !trackedIds.has(form.disciplineId)) {
+      setFormError('Selecione uma das disciplinas que você segue.');
       return;
     }
 
@@ -451,35 +449,37 @@ export default function Calendar() {
             required
           />
 
-          <SelectField
-            label="Disciplina"
-            value={form.disciplineId}
-            onChange={(e) => {
-              setFormError(null);
-              setForm((f) => ({ ...f, disciplineId: e.target.value }));
-            }}
-            required
-          >
-            <option value="" disabled>
-              Selecione a disciplina
-            </option>
-            {trackedDisciplines.length > 0 && (
-              <optgroup label="Suas disciplinas acompanhadas">
-                {trackedDisciplines.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.code})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label={trackedDisciplines.length > 0 ? 'Outras disciplinas do campus' : 'Disciplinas do campus'}>
-              {otherDisciplines.map((d) => (
+          {trackedDisciplines.length === 0 ? (
+            <div className="flex flex-col gap-2 bg-surface-sunken border border-line rounded-md py-3 px-3.5 text-12-5 text-ink-2 mb-3">
+              <span>
+                Você só pode marcar eventos nas disciplinas que segue. Siga pelo menos uma disciplina no catálogo primeiro.
+              </span>
+              <div>
+                <ButtonLink href="/catalogo" size="sm" onClick={() => setDialogOpen(false)}>
+                  Ir para o catálogo
+                </ButtonLink>
+              </div>
+            </div>
+          ) : (
+            <SelectField
+              label="Disciplina"
+              value={form.disciplineId}
+              onChange={(e) => {
+                setFormError(null);
+                setForm((f) => ({ ...f, disciplineId: e.target.value }));
+              }}
+              required
+            >
+              <option value="" disabled>
+                Selecione uma disciplina que você segue
+              </option>
+              {trackedDisciplines.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name} ({d.code})
                 </option>
               ))}
-            </optgroup>
-          </SelectField>
+            </SelectField>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <SelectField
@@ -515,7 +515,7 @@ export default function Calendar() {
             <Button type="button" variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" disabled={submitting || trackedDisciplines.length === 0}>
               {submitting ? 'Salvando...' : 'Salvar evento'}
             </Button>
           </div>
