@@ -115,6 +115,18 @@ export const api = {
     request<{ material: Material }>('/materials', { method: 'POST', body: formData }).then((r) => r.material),
   markMaterialHelpful: (id: string) =>
     request<void>(`/materials/${encodeURIComponent(id)}/helpful`, { method: 'POST' }),
+  fetchMaterialPreview: async (id: string) => {
+    const res = await fetch(`${API_BASE}/materials/${encodeURIComponent(id)}/preview`, {
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, body.error ? flattenError(body.error) : `Request failed: ${res.status}`);
+    }
+    const contentType = res.headers.get('Content-Type') ?? '';
+    const blob = await res.blob();
+    return { blob, contentType };
+  },
   downloadMaterial: async (id: string, fallbackName: string) => {
     const res = await fetch(`${API_BASE}/materials/${encodeURIComponent(id)}/download`, {
       credentials: 'include',

@@ -1,9 +1,10 @@
-import { writeFile } from 'node:fs/promises';
+import { access, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RequestHandler } from 'express';
 import { z } from 'zod';
+import { compressUploadedFile } from '../../lib/fileCompression.js';
 import { moderateMaterial } from '../../lib/materialModeration.js';
-import { buildObjectKey, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
+import { buildObjectKey, deleteStoredFile, ensureUploadDir, resolveStoragePath } from '../../lib/storage.js';
 import { getDisciplineById } from '../disciplines/disciplines.service.js';
 import {
   createMaterial,
@@ -86,6 +87,12 @@ export const create: RequestHandler = async (req, res) => {
     return;
   }
 
+  const prepared = await compressUploadedFile({
+    fileName: req.file.originalname,
+    mimeType: req.file.mimetype,
+    buffer: req.file.buffer,
+  });
+
   const moderation = await moderateMaterial({
     disciplineName: discipline.name,
     disciplineCode: discipline.code,
@@ -93,9 +100,9 @@ export const create: RequestHandler = async (req, res) => {
     type: input.type,
     title: input.title,
     note: input.note,
-    fileName: req.file.originalname,
-    mimeType: req.file.mimetype,
-    buffer: req.file.buffer,
+    fileName: prepared.fileName,
+    mimeType: prepared.mimeType,
+    buffer: prepared.buffer,
   });
 
   if (moderation.decision === 'reject') {
@@ -106,21 +113,82 @@ export const create: RequestHandler = async (req, res) => {
     return;
   }
 
-  const storageKey = buildObjectKey(input.disciplineId, req.file.originalname);
+  const storageKey = buildObjectKey(input.disciplineId, prepared.fileName);
   await ensureUploadDir(storageKey);
-  await writeFile(resolveStoragePath(storageKey), req.file.buffer);
+  await writeFile(resolveStoragePath(storageKey), prepared.buffer);
 
   const status = moderation.decision === 'approve' ? 'published' : 'pending';
   const moderationReason = moderation.decision === 'approve' ? null : moderation.reason;
 
   const material = await createMaterial({
     ...input,
+    fileKind: prepared.fileKind ?? input.fileKind,
     storageKey,
     uploaderId: req.user!.id,
     status,
     moderationReason,
   });
   res.status(201).json({ material });
+};
+
+const PREVIEW_MIME_BY_EXT: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+  '.py': 'text/plain; charset=utf-8',
+  '.c': 'text/plain; charset=utf-8',
+  '.cpp': 'text/plain; charset=utf-8',
+  '.h': 'text/plain; charset=utf-8',
+  '.hpp': 'text/plain; charset=utf-8',
+  '.java': 'text/plain; charset=utf-8',
+  '.js': 'text/plain; charset=utf-8',
+  '.jsx': 'text/plain; charset=utf-8',
+  '.ts': 'text/plain; charset=utf-8',
+  '.tsx': 'text/plain; charset=utf-8',
+  '.sql': 'text/plain; charset=utf-8',
+  '.json': 'text/plain; charset=utf-8',
+  '.csv': 'text/plain; charset=utf-8',
+  '.html': 'text/plain; charset=utf-8',
+  '.css': 'text/plain; charset=utf-8',
+};
+
+export const previewMaterial: RequestHandler = async (req, res) => {
+  const safeId = uuidSchema.safeParse(req.params.id);
+  if (!safeId.success) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const material = await getMaterialById(safeId.data);
+  if (!material) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const isOwnerOrAdmin = material.uploaderId === req.user!.id || req.user!.role === 'admin';
+  if (material.status !== 'published' && !isOwnerOrAdmin) {
+    res.status(404).json({ error: 'Material not found' });
+    return;
+  }
+  const ext = path.extname(material.storageKey).toLowerCase();
+  const mime = PREVIEW_MIME_BY_EXT[ext];
+  if (!mime) {
+    res.status(415).json({ error: 'Preview not supported for this file type' });
+    return;
+  }
+  const filePath = resolveStoragePath(material.storageKey);
+  try {
+    await access(filePath);
+  } catch {
+    res.status(404).json({ error: 'Material file not found' });
+    return;
+  }
+  res.setHeader('Content-Type', mime);
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.sendFile(filePath);
 };
 
 export const downloadMaterial: RequestHandler = async (req, res) => {
@@ -139,11 +207,18 @@ export const downloadMaterial: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
+  const filePath = resolveStoragePath(material.storageKey);
+  try {
+    await access(filePath);
+  } catch {
+    res.status(404).json({ error: 'Material file not found' });
+    return;
+  }
   const ext = path.extname(material.storageKey);
   const downloadName =
     ext && !material.title.toLowerCase().endsWith(ext.toLowerCase()) ? `${material.title}${ext}` : material.title;
   res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-  res.download(resolveStoragePath(material.storageKey), downloadName);
+  res.download(filePath, downloadName);
 };
 
 export const helpful: RequestHandler = async (req, res) => {
@@ -181,10 +256,14 @@ export const reject: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
-  const material = await setMaterialStatus(safeId.data, 'rejected');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.slice(0, 300) : undefined;
+  const material = await setMaterialStatus(safeId.data, 'rejected', reason);
   if (!material) {
     res.status(404).json({ error: 'Material not found' });
     return;
   }
+  await deleteStoredFile(material.storageKey).catch((err) => {
+    console.warn('[materials] failed to delete rejected file:', err instanceof Error ? err.message : err);
+  });
   res.json({ material });
 };
