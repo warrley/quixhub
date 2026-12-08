@@ -55,9 +55,22 @@ describe('moderateComment', () => {
     expect(result.reason).toContain('ataques pessoais');
   });
 
-  it('falls back to review when Gemini responds with an HTTP error or invalid JSON', async () => {
+  it('falls back to the next model when the primary model returns 503', async () => {
     process.env.GEMINI_API_KEY = 'test-key';
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('rate limited', { status: 429 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('high demand', { status: 503 }))
+      .mockResolvedValueOnce(geminiOk({ decision: 'approve', reason: 'Comentário adequado.' }));
+
+    const result = await moderateComment('Professor bom demais');
+
+    expect(result).toEqual({ decision: 'approve', reason: 'Comentário adequado.' });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to review when all Gemini models respond with an HTTP error', async () => {
+    process.env.GEMINI_API_KEY = 'test-key';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('rate limited', { status: 429 }));
 
     const result = await moderateComment('Prova difícil mas justa.');
 

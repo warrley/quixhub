@@ -92,10 +92,20 @@ export async function createMaterial(input: NewMaterial) {
   return row;
 }
 
-export async function setMaterialStatus(id: string, status: 'published' | 'rejected') {
+export async function setMaterialStatus(
+  id: string,
+  status: 'published' | 'rejected',
+  reason?: string | null,
+) {
   const [row] = await db
     .update(materials)
-    .set({ status, moderationReason: status === 'published' ? null : undefined })
+    .set({
+      status,
+      moderationReason:
+        status === 'published'
+          ? null
+          : (reason?.trim() || 'Material não aprovado pela moderação.'),
+    })
     .where(eq(materials.id, id))
     .returning();
   return row ?? null;

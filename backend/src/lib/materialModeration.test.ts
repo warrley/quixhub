@@ -104,7 +104,7 @@ describe('moderateMaterial', () => {
 
   it('falls back to review when Gemini fails', async () => {
     process.env.GEMINI_API_KEY = 'test-key';
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network error'));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network error'));
 
     const result = await moderateMaterial(makeInput());
 

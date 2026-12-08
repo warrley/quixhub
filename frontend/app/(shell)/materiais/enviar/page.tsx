@@ -161,10 +161,14 @@ function UploadContent() {
             <>
               Seu material entrou na fila de moderação e fica <strong>oculto para os outros alunos</strong> até ser
               aprovado.
-              {submittedMaterial.moderationReason ? ` (${submittedMaterial.moderationReason})` : ' Isso costuma levar até 24h.'}
             </>
           )}
         </p>
+        {!published && submittedMaterial.moderationReason && (
+          <p className="text-12 text-accent-2-ink bg-warn-tint rounded-md py-2 px-3 leading-[1.45]">
+            {submittedMaterial.moderationReason}
+          </p>
+        )}
         {!published && <ModerationBadge />}
         <div className="flex gap-2 mt-4 flex-wrap justify-center">
           <ButtonLink href={published ? `/materiais/${submittedMaterial.id}` : '/materiais'} variant="secondary">
@@ -294,7 +298,7 @@ function UploadContent() {
         </div>
 
         {error && (
-          <p role="alert" className="text-13 text-danger mb-4">
+          <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-4 leading-[1.45]">
             {error}
           </p>
         )}

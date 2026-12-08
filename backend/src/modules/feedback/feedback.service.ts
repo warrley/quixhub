@@ -205,7 +205,8 @@ export async function setCommentStatus(
   const nextReason =
     status === 'published'
       ? null
-      : (reason?.trim() || existing.moderationReason || 'Comentário não aprovado pela moderação.');
+      : (reason?.trim() ||
+        'Comentário não aprovado pela moderação por não seguir as diretrizes de respeito da plataforma.');
 
   const [row] = await db
     .update(feedback)

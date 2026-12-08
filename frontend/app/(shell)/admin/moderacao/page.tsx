@@ -181,7 +181,7 @@ export default function ModerationQueue() {
                           {m.moderationReason && (
                             <p className="flex items-center gap-1.5 text-12 text-accent-2-ink mt-1.5">
                               <Sparkles size={13} className="shrink-0" aria-hidden />
-                              <span>IA: {m.moderationReason}</span>
+                              <span>Motivo: {m.moderationReason}</span>
                             </p>
                           )}
                         </div>
@@ -242,7 +242,7 @@ export default function ModerationQueue() {
                           {c.moderationReason && (
                             <p className="flex items-center gap-1.5 text-12 text-accent-2-ink mt-2">
                               <Sparkles size={13} className="shrink-0" aria-hidden />
-                              <span>IA: {c.moderationReason}</span>
+                              <span>Motivo: {c.moderationReason}</span>
                             </p>
                           )}
                         </div>

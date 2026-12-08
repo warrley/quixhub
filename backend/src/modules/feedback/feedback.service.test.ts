@@ -197,7 +197,7 @@ describe('listMyFeedback', () => {
       examDifficulty: 4,
       comment: 'Texto rejeitado',
       commentStatus: 'pending',
-      moderationReason: 'Foque na disciplina, sem ataques pessoais.',
+      moderationReason: 'Encaminhado para revisão manual porque a verificação automática estava temporariamente indisponível.',
     });
     await setCommentStatus(pendingRow.id, 'rejected');
 
@@ -215,6 +215,7 @@ describe('listMyFeedback', () => {
     expect(byOffering[offA.id].commentStatus).toBe('published');
     expect(byOffering[offA.id].disciplineName).toBe('Algoritmos');
     expect(byOffering[offB.id].commentStatus).toBe('rejected');
-    expect(byOffering[offB.id].moderationReason).toBe('Foque na disciplina, sem ataques pessoais.');
+    expect(byOffering[offB.id].moderationReason).toContain('não aprovado pela moderação');
+    expect(byOffering[offB.id].moderationReason).not.toContain('indisponível');
   });
 });

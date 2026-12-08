@@ -218,21 +218,21 @@ export function FeedbackForm({
           <Clock3 size={14} className="shrink-0 mt-0.5" aria-hidden />
           <span>
             Seu comentário anterior está em revisão pela moderação.
-            {existingModerationReason ? ` Motivo: ${existingModerationReason}` : ''}
+            {existingModerationReason ? ` ${existingModerationReason}` : ''}
           </span>
         </div>
       )}
 
       {existingCommentStatus === 'rejected' && (
         <p className="text-12 text-danger bg-danger-tint rounded-md py-2 px-3 mb-3">
-          Seu comentário anterior não foi aprovado pela moderação.
-          {existingModerationReason ? ` Motivo: ${existingModerationReason}` : ''} Você pode reescrevê-lo acima focando
-          na disciplina.
+          <strong>Comentário anterior não aprovado.</strong>{' '}
+          {existingModerationReason ? `${existingModerationReason} ` : ''}Você pode reescrevê-lo acima focando na
+          disciplina.
         </p>
       )}
 
       {validationError && (
-        <p role="alert" className="text-13 text-danger mb-3">
+        <p role="alert" className="text-12-5 text-danger bg-danger-tint rounded-md py-2.5 px-3 mb-3 leading-[1.45]">
           {validationError}
         </p>
       )}

@@ -388,7 +388,8 @@ function MyOpinionsPanel({ state, onExplore }: { state: MyOpinionsState; onExplo
                     : 'bg-warn-tint text-accent-2-ink'
                 }`}
               >
-                <strong>Motivo:</strong> {item.moderationReason}
+                <strong>{item.commentStatus === 'rejected' ? 'Motivo:' : 'Em revisão:'}</strong>{' '}
+                {item.moderationReason}
               </p>
             )}
           </Card>
