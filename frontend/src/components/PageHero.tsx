@@ -30,8 +30,9 @@ export function PageHero({
       data-tour={dataTour}
       className="relative overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm mt-2 mb-6"
     >
+      <div className="h-1 w-full bg-gradient-monolith" aria-hidden="true" />
       <div className="absolute inset-0 bg-gradient-hero pointer-events-none" aria-hidden="true" />
-      <MonolithSkyline className="absolute right-0 bottom-0 h-[120px] w-[360px] text-accent opacity-55" />
+      <MonolithSkyline className="absolute right-0 bottom-0 h-[126px] w-[380px] text-accent opacity-75" />
 
       <div className="relative flex flex-col gap-4 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 max-w-[660px]">

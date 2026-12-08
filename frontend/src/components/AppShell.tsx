@@ -180,8 +180,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <TourProvider>
       <div className="flex min-h-screen">
-        <aside className="hidden mid:flex mid:flex-col mid:w-[238px] mid:shrink-0 mid:border-r mid:border-line mid:py-6 mid:px-4 mid:sticky mid:top-0 mid:h-screen mid:bg-surface">
-          <Link href="/" className="flex items-center gap-2.5 px-2 mb-8 no-underline text-inherit">
+        <aside className="hidden mid:flex mid:flex-col mid:w-[238px] mid:shrink-0 mid:border-r mid:border-line mid:py-6 mid:px-4 mid:sticky mid:top-0 mid:h-screen mid:bg-surface relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-32 bg-gradient-hero opacity-65 pointer-events-none"
+          />
+          <Link href="/" className="relative flex items-center gap-2.5 px-2 mb-8 no-underline text-inherit">
             <QuixadaLogoMark size="md" />
             <div className="min-w-0">
               <span className="block font-heading font-bold text-lg leading-none text-ink">QuixHub</span>

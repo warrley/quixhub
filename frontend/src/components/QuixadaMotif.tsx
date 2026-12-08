@@ -71,8 +71,8 @@ export function MonolithSkyline({
       className={`pointer-events-none select-none ${className ?? ''}`}
     >
       {/* Sol e auréola sobre o sertão */}
-      <circle cx="520" cy="46" r="24" fill="currentColor" fillOpacity="0.1" />
-      <circle cx="520" cy="46" r="14" fill="currentColor" fillOpacity="0.16" />
+      <circle cx="520" cy="46" r="24" fill="#f59e0b" fillOpacity="0.16" />
+      <circle cx="520" cy="46" r="14" fill="#fbbf24" fillOpacity="0.28" />
 
       {/* Cadeia distante de serras e inselbergs */}
       <path

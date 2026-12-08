@@ -212,8 +212,9 @@ export default function Home() {
         data-tour="home-hero"
         className="relative overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm mt-2 mb-8"
       >
+        <div className="h-1.5 w-full bg-gradient-monolith" aria-hidden="true" />
         <div className="absolute inset-0 bg-gradient-hero pointer-events-none" aria-hidden="true" />
-        <MonolithSkyline className="absolute right-0 bottom-0 h-[155px] w-[420px] text-accent opacity-50" />
+        <MonolithSkyline className="absolute right-0 bottom-0 h-[160px] w-[440px] text-accent opacity-70" />
 
         <div className="relative flex flex-col gap-5 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0 flex-1">

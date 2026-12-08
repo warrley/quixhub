@@ -30,10 +30,13 @@
 }
 
 @utility bg-dot-grid {
-  background-image: radial-gradient(oklch(53% 0.2 264 / 5%) 1px, transparent 1px),
-    radial-gradient(oklch(78% 0.16 78 / 8%) 1px, transparent 1px);
-  background-size: 28px 28px, 28px 28px;
-  background-position: 0 0, 14px 14px;
+  background-image:
+    radial-gradient(90% 55% at 12% 0%, oklch(54% 0.23 262 / 7%), transparent 60%),
+    radial-gradient(75% 50% at 92% 0%, oklch(76% 0.18 72 / 9%), transparent 58%),
+    radial-gradient(oklch(54% 0.23 262 / 7%) 1px, transparent 1px),
+    radial-gradient(oklch(76% 0.18 72 / 10%) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+  background-position: 0 0, 0 0, 0 0, 14px 14px;
 }
 
 @keyframes fadeIn {
