@@ -10,14 +10,13 @@ import {
   LogOut,
   MessageSquare,
   Moon,
-  Search,
   ShieldCheck,
   Sun,
   Utensils,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Avatar } from './Avatar';
 import { QuixadaLogoMark } from './QuixadaMotif';
 import { InteractiveTour } from './tour/InteractiveTour';
@@ -45,105 +44,6 @@ const ICON_BTN =
 function isActivePath(pathname: string, to: string, end?: boolean) {
   if (end) return pathname === to;
   return pathname === to || pathname.startsWith(`${to}/`);
-}
-
-function searchTargetForPath(pathname: string) {
-  if (pathname.startsWith('/opinioes')) return '/opinioes';
-  if (pathname.startsWith('/materiais')) return '/materiais';
-  return '/catalogo';
-}
-
-function HeaderSearchFallback() {
-  return (
-    <div className="flex-1 flex items-center gap-2 border border-line bg-surface rounded-full py-[9px] px-4 text-ink-3 text-13 max-w-[440px]">
-      <Search size={16} aria-hidden />
-      <span className="text-ink-3 text-13 truncate">Buscar disciplinas, códigos ou materiais...</span>
-    </div>
-  );
-}
-
-function HeaderSearch({ pathname }: { pathname: string }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const searchId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const urlQuery = searchParams.get('q') ?? '';
-  const [value, setValue] = useState(urlQuery);
-
-  useEffect(() => {
-    setValue(urlQuery);
-  }, [urlQuery]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-      const active = document.activeElement as HTMLElement | null;
-      if (
-        active &&
-        (active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          active.tagName === 'SELECT' ||
-          active.isContentEditable)
-      ) {
-        return;
-      }
-      e.preventDefault();
-      inputRef.current?.focus();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const targetBase = searchTargetForPath(pathname);
-
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const q = value.trim();
-    router.push(q ? `${targetBase}?q=${encodeURIComponent(q)}` : targetBase);
-  }
-
-  return (
-    <search className="flex-1 max-w-[460px]" data-tour="header-search">
-      <form
-        action={targetBase}
-        method="GET"
-        onSubmit={handleSubmit}
-        className="flex items-center gap-2 border border-line bg-surface rounded-full py-[6px] pr-2 pl-4 text-ink-3 text-13 focus-within:border-accent focus-within:shadow-sm transition-shadow"
-      >
-        <Search size={16} aria-hidden="true" />
-        <label htmlFor={searchId} className="sr-only">
-          Buscar no QuixHub
-        </label>
-        <input
-          ref={inputRef}
-          id={searchId}
-          name="q"
-          type="search"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Buscar disciplinas, códigos ou materiais..."
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="search"
-          className="border-none bg-transparent outline-none text-ink font-body text-13 flex-1 min-w-0"
-        />
-        <kbd
-          aria-hidden="true"
-          className="hidden sm:inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded border border-line bg-surface-sunken font-mono text-10 font-semibold text-ink-3"
-        >
-          /
-        </kbd>
-        <button
-          type="submit"
-          aria-label="Buscar"
-          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-ink-2 hover:bg-accent-tint hover:text-accent-dark cursor-pointer transition-colors"
-        >
-          <Search size={15} aria-hidden="true" />
-        </button>
-      </form>
-    </search>
-  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -274,12 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="sticky top-0 z-20 bg-[color-mix(in_oklab,var(--color-bg)_85%,transparent)] backdrop-blur-[10px]">
-            {/* Same max-width/padding box as <main>, so the search and the
-                page content share a left edge on wide screens. */}
-            <div className="flex items-center gap-3 max-w-[1200px] w-full mx-auto pt-4 px-4 pb-3 mid:pt-5 mid:px-8">
-              <Suspense fallback={<HeaderSearchFallback />}>
-                <HeaderSearch pathname={pathname} />
-              </Suspense>
+            <div className="flex items-center justify-end gap-3 max-w-[1200px] w-full mx-auto pt-4 px-4 pb-3 mid:pt-5 mid:px-8">
               <div className="flex items-center gap-2 ml-auto">
                 <TourHelpMenu />
                 {user?.role === 'admin' && (

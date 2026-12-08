@@ -26,6 +26,7 @@ import { EventChip } from '@/components/EventChip';
 import { Greeting } from '@/components/Greeting';
 import { MaterialCard } from '@/components/MaterialCard';
 import { MonolithSkyline } from '@/components/QuixadaMotif';
+import { BusScheduleCard } from '@/components/bus/BusScheduleCard';
 import { MenuTodayCard } from '@/components/menu/MenuTodayCard';
 import { CardSkeleton, RowSkeleton } from '@/components/Skeleton';
 import { Tag } from '@/components/Tag';
@@ -90,6 +91,7 @@ export default function Home() {
   const [snapshot, setSnapshot] = useState<CampusSnapshotResponse | null>(null);
   const [allDisciplines, setAllDisciplines] = useState<Discipline[] | null>(null);
   const [allMaterials, setAllMaterials] = useState<Material[] | null>(null);
+  const [myMaterials, setMyMaterials] = useState<Material[] | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[] | null>(null);
 
   useEffect(() => {
@@ -110,8 +112,14 @@ export default function Home() {
   useEffect(() => {
     api
       .me()
-      .then(setAccountUser)
-      .catch(() => setAccountUser(null));
+      .then((user) => {
+        setAccountUser(user);
+        return api.getMyMaterials().then(setMyMaterials).catch(() => setMyMaterials([]));
+      })
+      .catch(() => {
+        setAccountUser(null);
+        setMyMaterials(null);
+      });
     api
       .getDisciplines()
       .then(setAllDisciplines)
@@ -208,11 +216,6 @@ export default function Home() {
     return [...pool].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 4);
   }, [allMaterials, trackedIds]);
 
-  const trackedMaterialsTotal = useMemo(
-    () => trackedDisciplines.reduce((sum, d) => sum + d.materialsCount, 0),
-    [trackedDisciplines],
-  );
-
   const upcomingEvents = useMemo(() => {
     if (!calendarEvents) return [];
     const trackedOnly = trackedIds.size > 0 ? calendarEvents.filter((e) => trackedIds.has(e.disciplineId)) : [];
@@ -296,13 +299,17 @@ export default function Home() {
               }
             />
             <HeroStat
-              label="Materiais da turma"
-              value={
-                allMaterials === null
-                  ? '—'
-                  : String(trackedDisciplines.length > 0 ? trackedMaterialsTotal : allMaterials.length)
+              label="Materiais enviados"
+              value={accountUser === null || myMaterials === null ? '—' : String(myMaterials.length)}
+              hint={
+                accountUser === null
+                  ? 'entre para enviar'
+                  : myMaterials === null
+                    ? 'carregando...'
+                    : myMaterials.length === 1
+                      ? 'enviado por você'
+                      : 'enviados por você'
               }
-              hint={trackedDisciplines.length > 0 ? 'nas suas disciplinas' : 'publicados no acervo'}
             />
           </dl>
         </div>
@@ -410,6 +417,11 @@ export default function Home() {
               }
             />
             <MenuTodayCard />
+          </section>
+
+          <section data-tour="home-bus">
+            <SectionHeader title="Ônibus do campus" />
+            <BusScheduleCard />
           </section>
 
           <section data-tour="home-performance">

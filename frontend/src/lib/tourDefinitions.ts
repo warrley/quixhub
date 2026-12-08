@@ -10,15 +10,6 @@ export const SYSTEM_TOUR_STEPS: TourStep[] = [
     placement: 'center',
   },
   {
-    id: 'sys-search',
-    badge: 'Atalho: tecla /',
-    title: 'Busca global inteligente',
-    description:
-      'Procure rapidamente qualquer disciplina, código (ex: QXD0084), professor ou material direto pela barra do topo. Pressione / de qualquer tela para focar aqui.',
-    target: 'header-search',
-    placement: 'bottom',
-  },
-  {
     id: 'sys-catalogo',
     badge: 'Passo 1 de 5 · Módulos',
     title: 'Catálogo do campus',
